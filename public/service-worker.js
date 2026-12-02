@@ -1,10 +1,12 @@
 // The app shell, so the page opens without a connection. Cattle data is NOT cached here:
 // requests to /api/ are never intercepted. The herd's offline copy lives in IndexedDB
 // (src/services/OfflineStore.js).
-const CACHE_NAME = 'cattle-trackers-v18';
+const CACHE_NAME = 'cattle-trackers-v19';
+// '/' is deliberately not listed: for signed-out visitors it is the landing page, so the shell
+// is cached as /index.html and used as the offline answer for '/' (see the fetch handler).
 const urlsToCache = [
-  '/',
   '/index.html',
+  '/landing.html',
   '/login.html',
   '/login.css',
   '/styles.css',
@@ -106,6 +108,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+    return;
+  }
+  // '/' is the landing page when signed out and the app when signed in, so its answer is never
+  // stored. Offline, the saved app shell stands in for it.
+  if (url.pathname === '/') {
+    event.respondWith(fetch(req).catch(() => caches.match('/index.html')));
     return;
   }
   event.respondWith(

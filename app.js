@@ -72,6 +72,14 @@ app.use(
   })
 );
 
+// Signed-out visitors get the landing page at "/"; signed-in users fall through to the app
+// (public/index.html). Must stay before express.static, which would otherwise serve index.html.
+app.get('/', (req, res, next) => {
+  if (req.session && req.session.userId) return next();
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'public', 'landing.html'));
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/src', express.static(path.join(__dirname, 'src')));
 
