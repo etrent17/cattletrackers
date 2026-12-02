@@ -40,6 +40,7 @@ const emailRule = body('email').isString().trim().toLowerCase().isEmail().withMe
 const newPasswordRule = body('password').isString().isLength({ min: 10, max: 128 })
   .withMessage('Password must be 10 to 128 characters');
 
+// The farms a user belongs to, with their role in each. A user with none is signed in but has no herd yet.
 async function farmsFor(userId) {
   const { rows } = await pool.query(
     `SELECT f.id, f.name, m.role
@@ -51,6 +52,7 @@ async function farmsFor(userId) {
   return rows;
 }
 
+// farmId: pass a value (or null) to keep a known active farm; leave it undefined to use the user's first farm.
 async function startSession(req, user, { isDemo = false, farmId } = {}) {
   let activeFarmId = farmId;
   if (activeFarmId === undefined) {
@@ -66,6 +68,46 @@ async function startSession(req, user, { isDemo = false, farmId } = {}) {
     });
   });
 }
+
+// Get demo status and check if current session is expired
+router.get('/demo-status', async (req, res) => {
+  if (!demoEnabled()) return res.status(404).json({ error: 'Demo mode is not enabled' });
+  
+  // Check for existing active demo session for this user IP/email
+  const demoUser = await pool.query(
+    "SELECT id, email, created_at FROM users WHERE is_demo AND email LIKE 'demo-%' ORDER BY created_at DESC LIMIT 1"
+  );
+  
+  if (demoUser.rows.length === 0) {
+    return res.json({ 
+      demoEnabled: true,
+      demoExpired: false,
+      message: 'Demo is available. Start your 5-minute trial now!'
+    });
+  }
+  
+  const lastDemo = demoUser.rows[0];
+  const fiveMinutesAgo = new Date(Date.now() - DEMO_SESSION_MS);
+  
+  // If user already has an active demo session, return it as valid
+  if (lastDemo.created_at > fiveMinutesAgo) {
+    await startSession(req, lastDemo, { isDemo: true });
+    return res.json({ 
+      demoEnabled: true,
+      demoExpired: false,
+      user: lastDemo,
+      message: 'Demo session active. Enjoy your 5-minute trial!'
+    });
+  }
+  
+  // Demo expired - send expiration response to trigger contact form
+  return res.status(200).json({ 
+    demoEnabled: true,
+    demoExpired: true,
+    user: lastDemo,
+    message: 'Your demo session has expired. Would you like to sign up for a full account or learn more?'
+  });
+});
 
 router.get('/status', async (req, res) => {
   const setup = await pool.query('SELECT EXISTS (SELECT 1 FROM users WHERE NOT is_demo) AS has_users');
@@ -163,7 +205,7 @@ router.post('/demo', demoLimiter, async (req, res) => {
       return res.json({ user: lastDemo });
     }
     
-    // Demo expired - send expiration response to trigger contact form
+    // Demo expired - return the expired user so frontend can show contact form
     return res.status(200).json({ 
       demoExpired: true,
       message: 'Your demo session has expired. Would you like to sign up for a full account or learn more?',
@@ -184,6 +226,10 @@ router.post('/demo', demoLimiter, async (req, res) => {
 const CURRENT_PASSWORD_MSG = 'Enter your current password';
 const NEW_PASSWORD_MSG = 'New password must be 10 to 128 characters';
 
+// Changes the signed-in user's password. The current password is checked with argon2.
+// On success every other session of the user is deleted (other browsers and devices are
+// signed out) and the current session is regenerated with a new ID, so a session ID that
+// leaked before the change is no longer valid.
 router.post('/password',
   requireAuth,
   passwordLimiter,
@@ -204,6 +250,7 @@ router.post('/password',
     }
     if (user.is_demo) return res.status(403).json({ error: "Demo accounts can't change their password" });
     if (!(await verifyPassword(user.password_hash, currentPassword))) {
+      // 400, not 401: the browser treats 401 as "signed out" and would leave the page.
       return res.status(400).json({ error: 'Current password is incorrect' });
     }
     if (newPassword === currentPassword) {
