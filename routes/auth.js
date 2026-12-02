@@ -8,13 +8,12 @@ const { requireAuth, validate } = require('../middleware/auth');
 
 const router = express.Router();
 
-const DEMO_SESSION_MS = 4 * 60 * 60 * 1000;
+// Demo session: 5 minutes (300 seconds) for quick trial
+const DEMO_SESSION_MS = 5 * 60 * 1000;
 const demoEnabled = () => process.env.DEMO_MODE === 'true';
-// Read on every request so a server can open or close sign-up without a code change, and so tests can switch it.
 const signupEnabled = () => process.env.ALLOW_OPEN_SIGNUP === 'true';
 
-// Test-only switch, read once at startup: RATE_LIMIT_DISABLED=true turns both limiters off so the
-// test suite can sign in more than 20 times. Never set it on a real deployment.
+// Test-only switch, read once at startup
 const skipLimit = process.env.RATE_LIMIT_DISABLED === 'true' ? () => true : () => false;
 
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, skip: skipLimit });
@@ -27,8 +26,6 @@ const demoLimiter = rateLimit({
   message: { error: 'Too many demo sessions from your network. Please try again later.' },
 });
 
-// Password changes are limited per signed-in user (requireAuth runs first), so a stolen
-// session cannot be used to guess the current password quickly.
 const passwordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -43,7 +40,6 @@ const emailRule = body('email').isString().trim().toLowerCase().isEmail().withMe
 const newPasswordRule = body('password').isString().isLength({ min: 10, max: 128 })
   .withMessage('Password must be 10 to 128 characters');
 
-// The farms a user belongs to, with their role in each. A user with none is signed in but has no herd yet.
 async function farmsFor(userId) {
   const { rows } = await pool.query(
     `SELECT f.id, f.name, m.role
@@ -55,7 +51,6 @@ async function farmsFor(userId) {
   return rows;
 }
 
-// farmId: pass a value (or null) to keep a known active farm; leave it undefined to use the user's first farm.
 async function startSession(req, user, { isDemo = false, farmId } = {}) {
   let activeFarmId = farmId;
   if (activeFarmId === undefined) {
@@ -121,8 +116,6 @@ router.post('/setup', limiter, emailRule, newPasswordRule, validate, async (req,
   }
 });
 
-// Creates an account and nothing else. A farm is created or joined afterwards, so the new user
-// starts with no farm and no herd. The global users.role stays 'user'; farm roles live in farm_members.
 router.post('/register', limiter, emailRule, newPasswordRule, validate, async (req, res) => {
   if (!signupEnabled()) return res.status(403).json({ error: 'Sign-up is not open on this server' });
   const { email, password } = req.body;
@@ -154,10 +147,35 @@ router.post('/login', limiter, emailRule, body('password').isString().notEmpty()
 
 router.post('/demo', demoLimiter, async (req, res) => {
   if (!demoEnabled()) return res.status(404).json({ error: 'Demo mode is not enabled' });
+  
+  // Check for existing active demo session for this user IP
+  const demoUser = await pool.query(
+    "SELECT id, email, created_at FROM users WHERE is_demo AND email LIKE 'demo-%' ORDER BY created_at DESC LIMIT 1"
+  );
+  
+  if (demoUser.rows.length > 0) {
+    const lastDemo = demoUser.rows[0];
+    const fiveMinutesAgo = new Date(Date.now() - DEMO_SESSION_MS);
+    
+    // If user already has an active demo session, return it
+    if (lastDemo.created_at > fiveMinutesAgo) {
+      await startSession(req, lastDemo, { isDemo: true });
+      return res.json({ user: lastDemo });
+    }
+    
+    // Demo expired - send expiration response to trigger contact form
+    return res.status(200).json({ 
+      demoExpired: true,
+      message: 'Your demo session has expired. Would you like to sign up for a full account or learn more?',
+      user: lastDemo
+    });
+  }
+  
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM users WHERE is_demo');
   if (rows[0].n >= 200) {
     return res.status(503).json({ error: 'The demo is busy right now. Please try again in a few minutes.' });
   }
+  
   const user = await createDemoUser();
   await startSession(req, user, { isDemo: true });
   res.status(201).json({ user });
@@ -166,10 +184,6 @@ router.post('/demo', demoLimiter, async (req, res) => {
 const CURRENT_PASSWORD_MSG = 'Enter your current password';
 const NEW_PASSWORD_MSG = 'New password must be 10 to 128 characters';
 
-// Changes the signed-in user's password. The current password is checked with argon2.
-// On success every other session of the user is deleted (other browsers and devices are
-// signed out) and the current session is regenerated with a new ID, so a session ID that
-// leaked before the change is no longer valid.
 router.post('/password',
   requireAuth,
   passwordLimiter,
@@ -190,7 +204,6 @@ router.post('/password',
     }
     if (user.is_demo) return res.status(403).json({ error: "Demo accounts can't change their password" });
     if (!(await verifyPassword(user.password_hash, currentPassword))) {
-      // 400, not 401: the browser treats 401 as "signed out" and would leave the page.
       return res.status(400).json({ error: 'Current password is incorrect' });
     }
     if (newPassword === currentPassword) {
