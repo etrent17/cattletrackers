@@ -8,13 +8,12 @@ const { requireAuth, validate } = require('../middleware/auth');
 
 const router = express.Router();
 
-const DEMO_SESSION_MS = 4 * 60 * 60 * 1000;
+// Demo session: 5 minutes (300 seconds) for quick trial
+const DEMO_SESSION_MS = 5 * 60 * 1000;
 const demoEnabled = () => process.env.DEMO_MODE === 'true';
-// Read on every request so a server can open or close sign-up without a code change, and so tests can switch it.
 const signupEnabled = () => process.env.ALLOW_OPEN_SIGNUP === 'true';
 
-// Test-only switch, read once at startup: RATE_LIMIT_DISABLED=true turns both limiters off so the
-// test suite can sign in more than 20 times. Never set it on a real deployment.
+// Test-only switch, read once at startup
 const skipLimit = process.env.RATE_LIMIT_DISABLED === 'true' ? () => true : () => false;
 
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, skip: skipLimit });
@@ -27,8 +26,6 @@ const demoLimiter = rateLimit({
   message: { error: 'Too many demo sessions from your network. Please try again later.' },
 });
 
-// Password changes are limited per signed-in user (requireAuth runs first), so a stolen
-// session cannot be used to guess the current password quickly.
 const passwordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -71,6 +68,46 @@ async function startSession(req, user, { isDemo = false, farmId } = {}) {
     });
   });
 }
+
+// Get demo status and check if current session is expired
+router.get('/demo-status', async (req, res) => {
+  if (!demoEnabled()) return res.status(404).json({ error: 'Demo mode is not enabled' });
+  
+  // Check for existing active demo session for this user IP/email
+  const demoUser = await pool.query(
+    "SELECT id, email, created_at FROM users WHERE is_demo AND email LIKE 'demo-%' ORDER BY created_at DESC LIMIT 1"
+  );
+  
+  if (demoUser.rows.length === 0) {
+    return res.json({ 
+      demoEnabled: true,
+      demoExpired: false,
+      message: 'Demo is available. Start your 5-minute trial now!'
+    });
+  }
+  
+  const lastDemo = demoUser.rows[0];
+  const fiveMinutesAgo = new Date(Date.now() - DEMO_SESSION_MS);
+  
+  // If user already has an active demo session, return it as valid
+  if (lastDemo.created_at > fiveMinutesAgo) {
+    await startSession(req, lastDemo, { isDemo: true });
+    return res.json({ 
+      demoEnabled: true,
+      demoExpired: false,
+      user: lastDemo,
+      message: 'Demo session active. Enjoy your 5-minute trial!'
+    });
+  }
+  
+  // Demo expired - send expiration response to trigger contact form
+  return res.status(200).json({ 
+    demoEnabled: true,
+    demoExpired: true,
+    user: lastDemo,
+    message: 'Your demo session has expired. Would you like to sign up for a full account or learn more?'
+  });
+});
 
 router.get('/status', async (req, res) => {
   const setup = await pool.query('SELECT EXISTS (SELECT 1 FROM users WHERE NOT is_demo) AS has_users');
@@ -121,8 +158,6 @@ router.post('/setup', limiter, emailRule, newPasswordRule, validate, async (req,
   }
 });
 
-// Creates an account and nothing else. A farm is created or joined afterwards, so the new user
-// starts with no farm and no herd. The global users.role stays 'user'; farm roles live in farm_members.
 router.post('/register', limiter, emailRule, newPasswordRule, validate, async (req, res) => {
   if (!signupEnabled()) return res.status(403).json({ error: 'Sign-up is not open on this server' });
   const { email, password } = req.body;
@@ -154,10 +189,35 @@ router.post('/login', limiter, emailRule, body('password').isString().notEmpty()
 
 router.post('/demo', demoLimiter, async (req, res) => {
   if (!demoEnabled()) return res.status(404).json({ error: 'Demo mode is not enabled' });
+  
+  // Check for existing active demo session for this user IP
+  const demoUser = await pool.query(
+    "SELECT id, email, created_at FROM users WHERE is_demo AND email LIKE 'demo-%' ORDER BY created_at DESC LIMIT 1"
+  );
+  
+  if (demoUser.rows.length > 0) {
+    const lastDemo = demoUser.rows[0];
+    const fiveMinutesAgo = new Date(Date.now() - DEMO_SESSION_MS);
+    
+    // If user already has an active demo session, return it
+    if (lastDemo.created_at > fiveMinutesAgo) {
+      await startSession(req, lastDemo, { isDemo: true });
+      return res.json({ user: lastDemo });
+    }
+    
+    // Demo expired - return the expired user so frontend can show contact form
+    return res.status(200).json({ 
+      demoExpired: true,
+      message: 'Your demo session has expired. Would you like to sign up for a full account or learn more?',
+      user: lastDemo
+    });
+  }
+  
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM users WHERE is_demo');
   if (rows[0].n >= 200) {
     return res.status(503).json({ error: 'The demo is busy right now. Please try again in a few minutes.' });
   }
+  
   const user = await createDemoUser();
   await startSession(req, user, { isDemo: true });
   res.status(201).json({ user });

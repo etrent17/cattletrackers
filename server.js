@@ -16,6 +16,22 @@ const { listenOnFreePort } = require('./lib/listen');
 
 const PREFERRED_PORT = Number(process.env.PORT) || 3000;
 
+// Middleware to serve landing page for unauthenticated users at root URL
+app.use((req, res, next) => {
+  // If user is authenticated, let them continue to their destination
+  if (req.session && req.session.userId) {
+    return next();
+  }
+  
+  // If requesting root URL or index, serve landing page
+  if (req.path === '/' || req.path === '/index.html' || req.path === '/landing.html') {
+    return res.sendFile(path.join(__dirname, 'public', 'landing.html'));
+  }
+  
+  // For other paths, continue to normal routing
+  next();
+});
+
 initSchema()
   .then(() => listenOnFreePort(app, PREFERRED_PORT))
   .then((server) => {
