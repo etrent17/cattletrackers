@@ -23,6 +23,7 @@ Cattle Trackers is a livestock management web application: an Express server, a 
 ## What does not exist yet
 
 - Offline use of anything but cattle records: calvings, weights, treatments, breedings, financial records and reports need a connection
+- Automatic scale integration for reading scale tickets and tracking heavy commodity/cattle trucks
 
 ## Quick start
 
@@ -78,6 +79,8 @@ How it fits together:
 - [Testing checklist](docs/testing-checklist.md)
 
 ## Original roadmap
+
+
 
 - refactor the code for ease of testing & reading
 - working prototype
