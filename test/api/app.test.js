@@ -1,4 +1,4 @@
-// Static files, security headers and the JSON error handler.
+// Static files, the page served at /, security headers and the JSON error handler.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { request, app, pool, createUser, signedIn, useDatabase } = require('../helpers/api');
@@ -7,10 +7,11 @@ useDatabase();
 
 describe('static files', () => {
   test('serves the app page and the login page', async () => {
-    await createUser('admin@example.com', { role: 'admin' }); // without a user, / redirects to the setup form
-    const index = await request(app).get('/').expect(200);
+    const admin = await signedIn('admin@example.com', { role: 'admin' }); // visitors who are not signed in get other pages at /
+    const index = await admin.get('/').expect(200);
     assert.match(index.headers['content-type'], /text\/html/);
     assert.match(index.text, /<title>Cattle Trackers/);
+    assert.match(index.text, /id="view-dashboard"/);
     const login = await request(app).get('/login.html').expect(200);
     assert.match(login.text, /id="auth-form"/);
   });
@@ -49,16 +50,43 @@ describe('fresh installation', () => {
     );
     await request(app).get('/').expect(302).expect('Location', '/login.html');
   });
+});
 
-  test('/ serves the app once an admin exists', async () => {
+describe('the page at / once an account exists', () => {
+  test('visitors who are not signed in get the landing page', async () => {
     await createUser('admin@example.com', { role: 'admin' });
-    await request(app).get('/').expect(200);
-    await request(app).get('/index.html').expect(200);
+    for (const path of ['/', '/index.html']) {
+      const res = await request(app).get(path).expect(200);
+      assert.match(res.headers['content-type'], /text\/html/, path);
+      assert.match(res.text, /Smart Livestock Management/, path);
+      assert.doesNotMatch(res.text, /id="view-dashboard"/, path);
+      assert.match(res.headers.vary, /Cookie/i, path);
+    }
   });
 
-  test('a signed-in session is not redirected', async () => {
+  test('a signed-in user gets the app, not the landing page', async () => {
     const admin = await signedIn('admin@example.com', { role: 'admin' });
-    await admin.get('/').expect(200);
+    for (const path of ['/', '/index.html']) {
+      const res = await admin.get(path).expect(200);
+      assert.match(res.text, /id="view-dashboard"/, path);
+      assert.doesNotMatch(res.text, /Smart Livestock Management/, path);
+    }
+  });
+
+  test('a signed-out browser gets the landing page again', async () => {
+    const admin = await signedIn('admin@example.com', { role: 'admin' });
+    await admin.post('/api/auth/logout').expect(200);
+    const res = await admin.get('/').expect(200);
+    assert.match(res.text, /Smart Livestock Management/);
+  });
+
+  test('the landing page script is an external file, because the CSP blocks inline scripts', async () => {
+    await createUser('admin@example.com', { role: 'admin' });
+    const page = await request(app).get('/').expect(200);
+    assert.match(page.text, /<script type="module" src="\/landing\.js"><\/script>/);
+    assert.doesNotMatch(page.text, /<script(?![^>]*\bsrc=)[^>]*>/);
+    const script = await request(app).get('/landing.js').expect(200);
+    assert.match(script.headers['content-type'], /javascript/);
   });
 });
 
