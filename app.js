@@ -72,12 +72,16 @@ app.use(
   })
 );
 
+// What / shows depends on who is asking, so caches must not reuse one answer for another.
+// A signed-in session (a demo one too) falls through to express.static, which serves index.html.
+const isSignedIn = (req) => Boolean(req.session && req.session.userId);
+
 // A fresh installation (no non-demo user yet; the same rule as setupRequired in /api/auth/status)
-// has nothing to show at / except the setup form, so send the visitor there before index.html
-// loads. Any signed-in session, a demo one too, goes straight through.
+// has nothing to show at / except the setup form, so send the visitor there before any page loads.
 async function redirectToSetup(req, res, next) {
   try {
-    if (req.session && req.session.userId) return next();
+    res.vary('Cookie');
+    if (isSignedIn(req)) return next();
     const { rows } = await pool.query('SELECT EXISTS (SELECT 1 FROM users WHERE NOT is_demo) AS has_users');
     if (rows[0].has_users) return next();
     res.redirect(302, '/login.html');
@@ -85,7 +89,14 @@ async function redirectToSetup(req, res, next) {
     next(err);
   }
 }
-app.get(['/', '/index.html'], redirectToSetup);
+
+// Once an account exists, visitors who are not signed in get the landing page.
+function serveLanding(req, res, next) {
+  if (isSignedIn(req)) return next();
+  res.sendFile(path.join(__dirname, 'public', 'landing.html'));
+}
+
+app.get(['/', '/index.html'], redirectToSetup, serveLanding);
 
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/src', express.static(path.join(__dirname, 'src')));
