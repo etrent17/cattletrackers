@@ -90,6 +90,49 @@ describe('the page at / once an account exists', () => {
   });
 });
 
+// The / and /index.html handlers (redirect to setup, landing page) must not touch any other URL.
+describe('URLs other than / and /index.html are unaffected by the landing-page handlers', () => {
+  async function assertUnaffected(client, state) {
+    const login = await client.get('/login.html').expect(200);
+    assert.match(login.text, /id="auth-form"/, `${state}: /login.html`);
+    assert.doesNotMatch(login.text, /Smart Livestock Management/, `${state}: /login.html`);
+
+    const css = await client.get('/styles.css').expect(200);
+    assert.match(css.headers['content-type'], /text\/css/, `${state}: /styles.css`);
+
+    const worker = await client.get('/service-worker.js').expect(200);
+    assert.match(worker.headers['content-type'], /javascript/, `${state}: /service-worker.js`);
+    assert.match(worker.text, /CACHE_NAME/, `${state}: /service-worker.js`);
+
+    const module = await client.get('/src/app.js').expect(200);
+    assert.match(module.headers['content-type'], /javascript/, `${state}: /src/app.js`);
+
+    const status = await client.get('/api/auth/status').expect(200);
+    assert.match(status.headers['content-type'], /json/, `${state}: /api/auth/status`);
+    await client.get('/api/health').expect(200);
+    await client.get('/api/nope').expect(404);
+
+    for (const path of ['/login.html', '/styles.css', '/service-worker.js', '/src/app.js', '/api/auth/status']) {
+      const res = await client.get(path);
+      assert.ok(!res.headers.vary || !/cookie/i.test(res.headers.vary), `${state}: ${path} must not vary on Cookie`);
+    }
+  }
+
+  test('on a fresh installation', async () => {
+    await assertUnaffected(request(app), 'fresh install');
+  });
+
+  test('for a visitor who is not signed in, once an account exists', async () => {
+    await createUser('admin@example.com', { role: 'admin' });
+    await assertUnaffected(request(app), 'signed out');
+  });
+
+  test('for a signed-in user', async () => {
+    const admin = await signedIn('admin@example.com', { role: 'admin' });
+    await assertUnaffected(admin, 'signed in');
+  });
+});
+
 describe('security headers', () => {
   test('sends a content security policy limited to self and the two CDNs', async () => {
     const res = await request(app).get('/login.html');
