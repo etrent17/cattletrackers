@@ -72,6 +72,35 @@ app.use(
   })
 );
 
+// The page at / and /index.html depends on who is asking. The two handlers below read req.session,
+// so they must stay after the session middleware above, and they must stay before express.static:
+// static would otherwise answer these URLs with index.html for everyone and they would never run.
+// A signed-in session (a demo one too) is passed on with next() and ends at static, which serves
+// index.html. Vary: Cookie keeps caches from reusing one visitor's answer for another.
+const isSignedIn = (req) => Boolean(req.session && req.session.userId);
+
+// A fresh installation (no non-demo user yet; the same rule as setupRequired in /api/auth/status)
+// has nothing to show at / except the setup form, so send the visitor there before any page loads.
+async function redirectToSetup(req, res, next) {
+  try {
+    res.vary('Cookie');
+    if (isSignedIn(req)) return next();
+    const { rows } = await pool.query('SELECT EXISTS (SELECT 1 FROM users WHERE NOT is_demo) AS has_users');
+    if (rows[0].has_users) return next();
+    res.redirect(302, '/login.html');
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Once an account exists, visitors who are not signed in get the landing page.
+function serveLanding(req, res, next) {
+  if (isSignedIn(req)) return next();
+  res.sendFile(path.join(__dirname, 'public', 'landing.html'));
+}
+
+app.get(['/', '/index.html'], redirectToSetup, serveLanding);
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/src', express.static(path.join(__dirname, 'src')));
 
