@@ -101,9 +101,15 @@ describe('settings screen', () => {
     await page.locator('#view-dashboard').waitFor({ state: 'visible' });
     assert.equal(new URL(page.url()).pathname, '/');
 
-    // The other browser is sent to the login page on its next request
+    // The other browser's session is gone on its next request. Since unauthenticated `/`
+    // now serves the public landing page, it does not redirect to login.html itself.
     await other.reload();
-    await other.waitForURL('**/login.html');
+    await other.locator('body').waitFor({ state: 'visible' });
+    assert.equal(new URL(other.url()).pathname, '/');
+    assert.match(await other.locator('body').innerText(), /Smart Livestock Management/);
+    const status = await other.request.get(`${baseUrl}/api/auth/status`);
+    assert.equal(status.status(), 200);
+    assert.equal((await status.json()).authenticated, false);
     await otherContext.close();
   });
 
