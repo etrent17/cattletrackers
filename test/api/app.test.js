@@ -1,6 +1,8 @@
 // Static files, the page served at /, security headers and the JSON error handler.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const nodePath = require('node:path');
 const { request, app, pool, createUser, signedIn, useDatabase } = require('../helpers/api');
 
 useDatabase();
@@ -87,6 +89,59 @@ describe('the page at / once an account exists', () => {
     assert.doesNotMatch(page.text, /<script(?![^>]*\bsrc=)[^>]*>/);
     const script = await request(app).get('/landing.js').expect(200);
     assert.match(script.headers['content-type'], /javascript/);
+  });
+});
+
+// Regression guard for the order of the middleware in app.js. express.static serves public/index.html
+// for / and /index.html, so if it were registered before the landing-page handlers, those handlers
+// would never run: a fresh install would not be redirected and visitors who are not signed in would
+// get the app page instead of the landing page. The first two tests below observe that through
+// responses; the last two read the order of the middleware stack directly.
+describe('the landing-page handlers run before express.static', () => {
+  const publicDir = nodePath.join(__dirname, '..', '..', 'public');
+
+  test('public/index.html exists, so static would answer / if it ran first', () => {
+    assert.ok(fs.existsSync(nodePath.join(publicDir, 'index.html')));
+    assert.ok(fs.existsSync(nodePath.join(publicDir, 'landing.html')));
+  });
+
+  test('on a fresh installation / is redirected, not answered with index.html', async () => {
+    for (const path of ['/', '/index.html']) {
+      const res = await request(app).get(path);
+      assert.equal(res.status, 302, `${path} reached express.static before the setup redirect`);
+      assert.equal(res.headers.location, '/login.html', path);
+    }
+  });
+
+  test('for a visitor who is not signed in, / is public/landing.html byte for byte, not public/index.html', async () => {
+    await createUser('admin@example.com', { role: 'admin' });
+    const landing = fs.readFileSync(nodePath.join(publicDir, 'landing.html'), 'utf8');
+    const index = fs.readFileSync(nodePath.join(publicDir, 'index.html'), 'utf8');
+    assert.notEqual(landing, index);
+    for (const path of ['/', '/index.html']) {
+      const res = await request(app).get(path).expect(200);
+      assert.equal(res.text, landing, `${path} did not serve landing.html`);
+    }
+  });
+
+  // Express 5 keeps the stack on app.router; Express 4 on app._router.
+  const layers = () => (app.router || app._router).stack;
+  const isLandingRoute = (layer) => Boolean(layer.route) && [].concat(layer.route.path).includes('/');
+  const isStatic = (layer) => layer.name === 'serveStatic';
+
+  test('the middleware stack registers the / route before every express.static', () => {
+    const route = layers().findIndex(isLandingRoute);
+    const statics = layers().map((layer, i) => (isStatic(layer) ? i : -1)).filter((i) => i >= 0);
+    assert.notEqual(route, -1, 'no route registered for /');
+    assert.ok(statics.length > 0, 'no express.static layer found (did the layer name change?)');
+    for (const i of statics) assert.ok(route < i, `the / route (layer ${route}) must come before express.static (layer ${i})`);
+  });
+
+  test('the middleware stack registers the session middleware before the / route', () => {
+    const route = layers().findIndex(isLandingRoute);
+    const sessionLayer = layers().findIndex((layer) => layer.name === 'session');
+    assert.notEqual(sessionLayer, -1, 'no session layer found (did the layer name change?)');
+    assert.ok(sessionLayer < route, 'the / handlers read req.session, so session must be registered first');
   });
 });
 
