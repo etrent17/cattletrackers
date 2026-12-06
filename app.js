@@ -72,8 +72,11 @@ app.use(
   })
 );
 
-// What / shows depends on who is asking, so caches must not reuse one answer for another.
-// A signed-in session (a demo one too) falls through to express.static, which serves index.html.
+// The page at / and /index.html depends on who is asking. The two handlers below read req.session,
+// so they must stay after the session middleware above, and they must stay before express.static:
+// static would otherwise answer these URLs with index.html for everyone and they would never run.
+// A signed-in session (a demo one too) is passed on with next() and ends at static, which serves
+// index.html. Vary: Cookie keeps caches from reusing one visitor's answer for another.
 const isSignedIn = (req) => Boolean(req.session && req.session.userId);
 
 // A fresh installation (no non-demo user yet; the same rule as setupRequired in /api/auth/status)
