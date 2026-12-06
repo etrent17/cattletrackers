@@ -72,6 +72,16 @@ app.use(
   })
 );
 
+// Public visitors see the marketing page at the root URL. Authenticated users
+// continue to the application shell served by index.html.
+app.use((req, res, next) => {
+  if (req.session && req.session.userId) return next();
+  if (req.path === '/' || req.path === '/index.html' || req.path === '/landing.html') {
+    return res.sendFile(path.join(__dirname, 'public', 'landing.html'));
+  }
+  next();
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/src', express.static(path.join(__dirname, 'src')));
 

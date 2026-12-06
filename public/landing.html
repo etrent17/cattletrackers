@@ -404,19 +404,48 @@
         
         if (status.authenticated) {
           // User is logged in - redirect to dashboard
-          window.location.href = '/src/dashboard.html';
+          window.location.href = '/';
           return;
         }
 
-        // Not authenticated - show demo option
-        document.getElementById('demo-container').classList.remove('d-none');
-        document.getElementById('demo-btn').href = '/api/auth/demo';
-        
-        // Start demo timer
-        startDemoTimer();
+        // Not authenticated - show the demo option only when it is enabled.
+        if (status.demoEnabled) {
+          const demoContainer = document.getElementById('demo-container');
+          const demoBtn = document.getElementById('demo-btn');
+          demoContainer.classList.remove('d-none');
+          demoBtn.addEventListener('click', startDemo);
+          startDemoTimer();
+        }
         
       } catch (error) {
         console.error('Auth status check failed:', error);
+      }
+    }
+
+    async function startDemo(event) {
+      event.preventDefault();
+      const demoBtn = document.getElementById('demo-btn');
+      demoBtn.setAttribute('aria-disabled', 'true');
+      demoBtn.classList.add('disabled');
+
+      try {
+        const response = await fetch('/api/auth/demo', {
+          method: 'POST',
+          credentials: 'same-origin',
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Unable to start the demo');
+        if (data.demoExpired) {
+          handleDemoExpired();
+          return;
+        }
+        window.location.href = '/';
+      } catch (error) {
+        console.error('Demo start failed:', error);
+        alert(error.message);
+      } finally {
+        demoBtn.removeAttribute('aria-disabled');
+        demoBtn.classList.remove('disabled');
       }
     }
 
@@ -448,7 +477,7 @@
       // Update CTA buttons
       const demoBtn = document.getElementById('demo-btn');
       demoBtn.innerHTML = '<i class="fas fa-redo me-2"></i>Try Demo Again';
-      demoBtn.href = '/api/auth/demo';
+      demoBtn.href = '#demo';
       
       // Scroll to contact section
       document.getElementById('contact').scrollIntoView({ behavior: 'smooth' });
