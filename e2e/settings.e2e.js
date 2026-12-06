@@ -106,7 +106,7 @@ describe('settings screen', () => {
     await other.reload();
     await other.locator('body').waitFor({ state: 'visible' });
     assert.equal(new URL(other.url()).pathname, '/');
-    assert.match(await other.locator('body').innerText(), /Smart Livestock Management/);
+    await other.locator('h1', { hasText: 'Transform Your Cattle Management' }).waitFor();
     const status = await other.request.get(`${baseUrl}/api/auth/status`);
     assert.equal(status.status(), 200);
     assert.equal((await status.json()).authenticated, false);
