@@ -72,6 +72,21 @@ app.use(
   })
 );
 
+// A fresh installation (no non-demo user yet; the same rule as setupRequired in /api/auth/status)
+// has nothing to show at / except the setup form, so send the visitor there before index.html
+// loads. Any signed-in session, a demo one too, goes straight through.
+async function redirectToSetup(req, res, next) {
+  try {
+    if (req.session && req.session.userId) return next();
+    const { rows } = await pool.query('SELECT EXISTS (SELECT 1 FROM users WHERE NOT is_demo) AS has_users');
+    if (rows[0].has_users) return next();
+    res.redirect(302, '/login.html');
+  } catch (err) {
+    next(err);
+  }
+}
+app.get(['/', '/index.html'], redirectToSetup);
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/src', express.static(path.join(__dirname, 'src')));
 
