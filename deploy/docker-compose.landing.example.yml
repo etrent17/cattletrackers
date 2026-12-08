@@ -1,0 +1,21 @@
+# Example override: serves the marketing site (./site) at the root domain and
+# proxies the app on the app. subdomain, both through Caddy with automatic HTTPS.
+#
+# On the server: copy this file to docker-compose.override.yml (it is gitignored),
+# set APP_BIND=127.0.0.1 in .env, then run `docker compose up -d`.
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv/site:ro
+      - caddy_data:/data
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  caddy_data:

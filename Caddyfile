@@ -1,0 +1,15 @@
+# Marketing site at the root domain
+# Replace example.com with your domain (sed -i 's/example\.com/yourdomain.com/g' Caddyfile site/index.html)
+example.com {
+    root * /srv/site
+    file_server
+}
+
+www.example.com {
+    redir https://example.com{uri} permanent
+}
+
+# The app
+app.example.com {
+    reverse_proxy app:3000
+}
