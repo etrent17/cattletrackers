@@ -26,28 +26,56 @@ Expected domains:
 - `www.example.com` — redirects to the canonical landing domain
 - `app.example.com` — authenticated application
 
-Replace the example domains with the production domains before deployment.
+These domains are confirmed for the current deployment configuration. They are not being replaced in the current repository state.
+
+## Progress update — 2026-12-09
+
+### Completed
+
+- Created local deployment branch `deployment/landing-container-production` from current `main`.
+- Confirmed the branch started at main commit `4bb21a95f4f499bffcc841c848f2e373d25310d8`.
+- Imported the existing `origin/feature/marketing-site-subdomain` deployment work.
+- Confirmed the feature branch differs from current `main` by three deployment files:
+  - `Caddyfile`
+  - `deploy/docker-compose.landing.example.yml`
+  - `site/index.html`
+- Removed trailing whitespace from `site/index.html`.
+- Confirmed the staged whitespace check passed.
+- Committed the imported work as `0abaf81`:
+  `Bring marketing site deployment configuration onto production branch`.
+- Confirmed the deployment branch was clean after the commit.
+- Confirmed the existing landing and app links already use the confirmed domains.
+
+### Current blockers and notes
+
+- The production Compose configuration has not yet been audited or converted.
+- A targeted `git grep` audit unexpectedly returned no matches for the Compose file; direct Git file verification is still required.
+- The imported `Caddyfile` is intentionally tracked with a forced add because the repository currently ignores that filename.
+- `docs/deployment.md` contains `cattle.example.com` references that have not been changed; documentation cleanup should be handled after confirming their intended meaning.
+- No Docker Compose build, startup, health-check, or internal-routing validation has been completed yet.
 
 ## Part 1: Bring the deployment architecture up to date
 
 ### Tasks
 
-1. Create a deployment branch from the current `main`.
-2. Bring the existing `feature/marketing-site-subdomain` work onto that branch.
-3. Ensure the branch includes the current landing-page routing changes from PR #24.
-4. Replace all `example.com` and `app.example.com` placeholders.
-5. Convert the example landing Compose override into a documented production Compose configuration.
+1. Create a deployment branch from the current `main`. **Completed locally.**
+2. Bring the existing `feature/marketing-site-subdomain` work onto that branch. **Completed locally in commit `0abaf81`.**
+3. Ensure the branch includes the current landing-page routing changes from PR #24. **Current main already contained the earlier routing changes; the feature comparison showed only the three deployment files above.**
+4. Replace all `example.com` and `app.example.com` placeholders. **Domain values confirmed as intentional for this deployment; no replacement is currently required.**
+5. Convert the example landing Compose override into a documented production Compose configuration. **Pending.**
 6. Configure Caddy to:
    - serve the static landing site;
    - redirect `www` to the canonical domain;
    - reverse-proxy the app hostname to the app container;
    - force HTTPS.
-7. Bind the app host port privately with `APP_BIND=127.0.0.1` when Caddy runs on the same host.
+   **Configuration audit pending.**
+7. Bind the app host port privately with `APP_BIND=127.0.0.1` when Caddy runs on the same host. **Pending verification.**
 8. Add or verify health checks for:
    - PostgreSQL;
    - the app's `/api/health` endpoint;
    - Caddy.
-9. Confirm persistent storage for PostgreSQL and Caddy certificate data.
+   **Pending.**
+9. Confirm persistent storage for PostgreSQL and Caddy certificate data. **Pending.**
 10. Document required environment variables, including:
     - database credentials;
     - session secret;
@@ -55,18 +83,19 @@ Replace the example domains with the production domains before deployment.
     - cookie security;
     - application port;
     - production domains.
-11. Ensure the landing container does not contain database credentials or application secrets.
+    **Pending.**
+11. Ensure the landing container does not contain database credentials or application secrets. **Pending audit.**
 
 ### Acceptance criteria
 
-- The deployment branch is based on current `main`.
-- `docker compose config` succeeds with production variables.
-- App, database, and Caddy containers start successfully.
-- Caddy serves the landing page.
-- Caddy reaches the app container internally.
-- The app is not directly exposed publicly.
-- No placeholder domains remain.
-- Data and TLS certificate volumes persist across restarts.
+- The deployment branch is based on current `main`. **Satisfied locally.**
+- `docker compose config` succeeds with production variables. **Not yet tested.**
+- App, database, and Caddy containers start successfully. **Not yet tested.**
+- Caddy serves the landing page. **Not yet tested.**
+- Caddy reaches the app container internally. **Not yet tested.**
+- The app is not directly exposed publicly. **Not yet verified.**
+- No placeholder domains remain. **Confirmed domains are intentional; documentation references remain to be reviewed.**
+- Data and TLS certificate volumes persist across restarts. **Not yet verified.**
 
 ## Part 2: Finish landing-page functionality and security
 
