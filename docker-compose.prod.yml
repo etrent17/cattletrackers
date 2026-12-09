@@ -1,0 +1,75 @@
+# Production compose override: adds Caddy ingress + Cloudflare Tunnel,
+# removes host-port publishing for the app, and enforces least-privilege
+# network topology.
+#
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+networks:
+  caddy-app:
+    name: caddy-app
+    driver: bridge
+  app-db:
+    name: app-db
+    driver: bridge
+  caddy-cloudflared:
+    name: caddy-cloudflared
+    driver: bridge
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+
+services:
+  app:
+    # Remove host port publishing; app only listens internally
+    ports: []
+    networks:
+      - caddy-app
+      - app-db
+    environment:
+      APP_BIND: "127.0.0.1"
+
+  db:
+    networks:
+      - app-db
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - ./site:/usr/share/caddy:ro
+    depends_on:
+      - app
+    networks:
+      - caddy-app
+      - caddy-cloudflared
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:80 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN} --metrics :8080
+    networks:
+      - caddy-cloudflared
+    depends_on:
+      - caddy
+    environment:
+      CLOUDFLARE_TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:8080/metrics || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
