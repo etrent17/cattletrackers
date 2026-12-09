@@ -161,7 +161,7 @@ The exact route matcher, method restriction, header policy, and upstream path mu
 - Caddy reaches the app container internally. **Not yet tested.**
 - The app is not directly exposed publicly. **Not yet verified.**
 - No placeholder domains remain. **Confirmed domains are intentional; documentation references remain to be reviewed.**
-- Data and TLS certificate volumes persist across restarts. **Not yet verified.**
+- PostgreSQL data and any required Caddy state persist across restarts. **Not yet verified.**
 
 ## Part 2: Finish landing-page functionality and security
 
@@ -267,26 +267,26 @@ Test:
 - successful contact submission;
 - invalid contact submission;
 - rate-limited contact submission;
-- HTTPS certificate issuance.
+- Cloudflare public TLS and the selected origin scheme.
 
 ### Cloudflare Tunnel validation
 
 1. Confirm cloudflared placement, Compose network membership, origin scheme, and Caddy port.
 2. Add Caddy as the tunnel origin.
-2. Route both production hostnames to Caddy.
-3. Do not route the public landing hostname directly to the app container.
-4. Confirm public landing traffic is not blocked by authentication middleware.
-5. Confirm app cookies work over HTTPS.
-6. Test from an external network.
-7. Verify original-client IP propagation from Cloudflare through Caddy to Express.
-8. Check Caddy, app, database, and Tunnel logs during the test.
+3. Route both production hostnames to Caddy.
+4. Do not route the public landing hostname directly to the app container.
+5. Confirm public landing traffic is not blocked by authentication middleware.
+6. Confirm app cookies work over HTTPS.
+7. Test from an external network.
+8. Verify original-client IP propagation from Cloudflare through Caddy to Express.
+9. Check Caddy, app, database, and Tunnel logs during the test.
 
 ### Production cutover
 
 1. Back up the existing Compose, Caddy, and Tunnel configuration.
 2. Record image digests, volume names, network names, Compose project name, DNS records, Tunnel routes, and rollback commands.
 3. Deploy using temporary hostnames first when possible.
-3. Keep the existing application route available for rollback.
+4. Keep the existing application route available for rollback.
 5. Run the rollback drill and verify the old app route before changing production routes.
 6. Switch DNS or Tunnel routes only after staging and rollback tests pass.
 7. Monitor the new deployment after cutover.
