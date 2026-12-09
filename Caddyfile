@@ -1,15 +1,63 @@
-# Marketing site at the root domain
-# Replace example.com with your domain (sed -i 's/example\.com/yourdomain.com/g' Caddyfile site/index.html)
-example.com {
-    root * /srv/site
-    file_server
+# Cattle Trackers - Production Caddy Configuration
+# Cloudflare terminates public TLS (HTTPS at edge)
+# Tunnel origin is HTTP to Caddy on private network (http://caddy:80)
+
+# Global options
+{
+    # Disable automatic HTTPS since Cloudflare handles it
+    auto_https off
+
+    # Admin API for local debugging (optional)
+    admin :2019
 }
 
+# Landing site - example.com
+example.com {
+    root * /srv/site
+    encode gzip zstd
+
+    # Security headers (see Prompt 2.11 for full CSP)
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    }
+
+    # Serve static files
+    file_server {
+        browse off
+    }
+
+    # Proxy /api/contact to app container (see Part 2 for contract)
+    handle /api/contact {
+        reverse_proxy app:3000
+    }
+
+    # Health check endpoint for Caddy itself
+    respond /health "OK" 200
+}
+
+# www redirect
 www.example.com {
     redir https://example.com{uri} permanent
 }
 
-# The app
+# App hostname - app.example.com
 app.example.com {
-    reverse_proxy app:3000
+    # Trust Cloudflare headers for client IP
+    header {
+        # Security headers for app
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    }
+
+    # Forward to app container via private network
+    reverse_proxy app:3000 {
+        # Preserve host header for app routing
+        header_up Host {host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-For {remote}
+        header_up X-Real-IP {remote}
+    }
 }
