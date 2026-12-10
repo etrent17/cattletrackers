@@ -22,7 +22,6 @@ volumes:
 
 services:
   app:
-    # Remove host port publishing; app only listens internally
     ports: []
     networks:
       - caddy-app
