@@ -91,6 +91,16 @@ The app speaks plain HTTP. Serve it over HTTPS by putting a reverse proxy in fro
 
 You need a domain name whose DNS points at the server, and ports 80 and 443 open to the internet.
 
+### Important: Two Mutually Exclusive Production Paths
+
+There are **two separate deployment modes** for production - they are **MUTUALLY EXCLUSIVE** and must not be used simultaneously:
+
+1. **Compose mode (recommended):** Caddy runs inside Compose alongside the app. The app port is **NOT** published to the host (`docker-compose.prod.yml` removes it). Network isolation via Compose networks (`caddy-app`, `app-db`) keeps the app accessible only through Caddy.
+
+2. **Host mode (alternative):** Caddy runs on the host outside Docker. The app port is published to localhost only (`APP_BIND=127.0.0.1`). The app is reachable only via Caddy on the same host.
+
+**Do not mix these modes.** If you use `docker-compose.prod.yml` (Compose mode), the app port is removed from the host entirely. If you use host-mode Caddy, set `APP_BIND=127.0.0.1` in `.env` and use the base `docker-compose.yml` only.
+
 ### Caddy on the host
 
 1. [Install Caddy](https://caddyserver.com/docs/install).
@@ -113,35 +123,23 @@ You need a domain name whose DNS points at the server, and ports 80 and 443 open
 
 ### Caddy in Compose
 
-Instead of installing Caddy on the host, add it to the stack with a `docker-compose.override.yml`:
+Instead of installing Caddy on the host, add it to the stack with `docker-compose.prod.yml`:
 
-```yaml
-services:
-  caddy:
-    image: caddy:2-alpine
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-    depends_on:
-      - app
-    restart: unless-stopped
-
-volumes:
-  caddy_data:
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
-with a `Caddyfile` next to it:
+The production override sets up networks (`caddy-app`, `app-db`, `caddy-cloudflared`), removes host port publishing for the app, and runs Caddy inside Compose.
+
+With a `Caddyfile` next to it:
 
 ```
-cattle.example.com {
+app.example.com {
     reverse_proxy app:3000
 }
 ```
 
-Set `APP_BIND=127.0.0.1` so the app's own port is not exposed to the network, then continue from step 4 above.
+The app container listens on `0.0.0.0:3000` internally but is only accessible through the private `caddy-app` network. No host port is published.
 
 ### Notes
 
