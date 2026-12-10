@@ -4,10 +4,9 @@
 services:
   app:
     build: .
-    # NOTE: This port mapping is REMOVED in docker-compose.prod.yml.
-    # Set APP_BIND=127.0.0.1 when a reverse proxy on the same host serves HTTPS,
-    # so the app is not reachable over plain HTTP from other machines.
     ports:
+      # PRODUCTION: This port mapping is REMOVED in docker-compose.prod.yml
+      # Set APP_BIND=127.0.0.1 only for host-mode Caddy (not Compose mode)
       - "${APP_BIND:-0.0.0.0}:${APP_PORT:-3000}:3000"
     environment:
       PORT: 3000
@@ -39,7 +38,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${DB_NAME}\""]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 10s
       timeout: 5s
       retries: 10
