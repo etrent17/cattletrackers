@@ -22,12 +22,18 @@ volumes:
 
 services:
   app:
-    # Remove host port publishing; app only listens internally
-    ports: []
+    # Remove host port publishing; the app only listens internally on
+    # 0.0.0.0:3000 inside the private networks. `!reset` is required: a plain
+    # empty `ports: []` would NOT remove the mapping from docker-compose.yml
+    # (sequence merges append), so !reset is the only way to clear it.
+    ports: !reset []
     networks:
       - caddy-app
       - app-db
     environment:
+      # Host-port publication is disabled in Compose mode, but this is kept
+      # explicit so the value is unambiguous if a Compose file is reused outside
+      # the prod override. It does NOT affect the internal listen address.
       APP_BIND: "127.0.0.1"
 
   db:
