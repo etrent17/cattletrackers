@@ -159,7 +159,7 @@ describe('financial records in the browser', () => {
     await section.locator('table').waitFor();
     assert.equal(await section.locator('tbody tr').count(), 1);
     assert.match(await section.innerText(), /-\$250\.20/);
-    await page.click('#viewCowModal .btn-close');
+    await page.locator('#viewCowModal .modal-footer button').click();
     await page.locator('#viewCowModal').waitFor({ state: 'hidden' });
   });
 
