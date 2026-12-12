@@ -25,7 +25,7 @@ The Docker build runs `npm ci`, which needs `package-lock.json` to match `packag
 
 ### Changing settings
 
-Edit `.env`, then run `docker compose up -d` (or `./install.sh`). Compose recreates the app container with the new values. For example, `DEMO_MODE=true` shows the "Try the live demo" button on the login page.
+Edit `.env`, then run `docker compose up -d` (or `./install.sh`). Compose recreates the app container with the new values. For example, `DEMO_MODE=true` shows the \"Try the live demo\" button on the login page.
 
 ## Pre-built image (GitHub Packages)
 
@@ -60,30 +60,59 @@ Outside Docker (`npm start`), the app also looks for a free port: if `PORT` (def
 3. Set the environment variables below, in the environment or in a `.env` file.
 4. `npm start`
 
-## Environment variables
+## Environment Variables
 
-Variables read by the app:
-
-| Variable | Required | Purpose |
+### Required (Application)
+| Variable | Description | Example |
 |---|---|---|
-| `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `SESSION_SECRET` | Yes | Session signing secret; the server exits without it |
-| `PORT` | No | Defaults to 3000 |
-| `DEMO_MODE` | No | `true` enables demo sessions and the demo button |
-| `COOKIE_SECURE` | No | `true` marks the session cookie `Secure`. Only behind HTTPS: over plain HTTP, login stops working |
-| `HSTS` | No | `true` sends `Strict-Transport-Security`. Only behind HTTPS |
-| `HSTS_MAX_AGE` | No | HSTS lifetime in seconds; default 31536000 (one year) |
+| `DATABASE_URL` | PostgreSQL connection string | `postgres://user:pass@db:5432/cattletrackers` |
+| `SESSION_SECRET` | Session signing secret (32+ chars) | `openssl rand -base64 32` |
 
-Additional `.env` variables used by `docker-compose.yml`:
+### Required (Database - used to build DATABASE_URL)
+| Variable | Description | Default |
+|---|---|---|
+| `DB_USER` | PostgreSQL username | `cattletrackers` |
+| `DB_NAME` | PostgreSQL database name | `cattletrackers` |
+| `DB_PASSWORD` | PostgreSQL password | `openssl rand -base64 24` |
 
-| Variable | Purpose |
-|---|---|
-| `APP_PORT` | Host port for the app (install.sh sets 3036) |
-| `APP_BIND` | Host address the port is published on; default `0.0.0.0`. Set `127.0.0.1` behind a reverse proxy on the same host |
-| `DB_USER`, `DB_NAME`, `DB_PASSWORD` | PostgreSQL account; `DATABASE_URL` is built from them |
-| `SESSION_SECRET` | Passed through to the app |
+### Application Settings
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `PORT` | No | `3000` | Internal app port |
+| `NODE_ENV` | No | `production` | Node environment |
+| `DEMO_MODE` | No | `false` | Enable demo button |
+| `ALLOW_OPEN_SIGNUP` | No | `false` | Allow public registration |
 
-Compose passes `DEMO_MODE`, `COOKIE_SECURE`, `HSTS`, and `HSTS_MAX_AGE` to the app; missing values default to off. An `.env` made by an older install.sh lacks these lines; add them as needed.
+### HTTPS/Security (Enable ONLY behind HTTPS)
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `COOKIE_SECURE` | No | `false` | Secure session cookies |
+| `HSTS` | No | `false` | Enable HSTS header |
+| `HSTS_MAX_AGE` | No | `31536000` | HSTS max age (seconds) |
+
+### Docker Compose Settings
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `APP_PORT` | No | `3036` | Host port (local dev only) |
+| `APP_BIND` | No | `0.0.0.0` | Host bind address (local dev only) |
+
+### Production Domains (for Caddyfile)
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `LANDING_DOMAIN` | Yes | `example.com` | Public landing domain |
+| `LANDING_WWW_DOMAIN` | Yes | `www.example.com` | WWW redirect domain |
+| `APP_DOMAIN` | Yes | `app.example.com` | Authenticated app domain |
+
+### Cloudflare Tunnel
+| Variable | Required | Description |
+|---|---|---|
+| `CLOUDFLARE_TUNNEL_TOKEN` | Yes (prod) | Tunnel token from Cloudflare Zero Trust |
+
+### Backup Settings
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `BACKUP_KEEP` | No | `14` | Number of backups to retain |
+| `BACKUP_DIR` | No | `./backups` | Backup directory path |
 
 ## HTTPS
 
