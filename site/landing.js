@@ -107,16 +107,28 @@ contactForm.addEventListener('submit', async (e) => {
     // Honeypot
     website: ''
   };
+
+  // Add timeout (10 seconds)
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
   
   try {
     const res = await fetch('/api/contact', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      body: JSON.stringify(data),
+      signal: controller.signal,
     });
     
-    const result = await res.json();
+    clearTimeout(timeoutId);
+    
+    let result;
+    try {
+      result = await res.json();
+    } catch {
+      result = { success: false, error: 'Invalid server response', code: 'INVALID_RESPONSE' };
+    }
     
     if (res.ok && result.success) {
       // Show success message
@@ -132,13 +144,19 @@ contactForm.addEventListener('submit', async (e) => {
         const fieldEl = contactForm.querySelector(`[name="${result.field}"]`);
         if (fieldEl) {
           fieldEl.classList.add('is-invalid');
+          fieldEl.focus();
         }
       }
       showAlert('danger', message);
     }
   } catch (err) {
-    console.error('Contact submission error:', err);
-    showAlert('danger', 'Network error. Please check your connection and try again.');
+    clearTimeout(timeoutId);
+    if (err.name === 'AbortError') {
+      showAlert('danger', 'Request timed out. Please try again.');
+    } else {
+      console.error('Contact submission error:', err);
+      showAlert('danger', 'Network error. Please check your connection and try again.');
+    }
   } finally {
     submitBtn.disabled = false;
     submitBtn.innerHTML = originalBtnText;
