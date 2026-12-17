@@ -102,7 +102,7 @@ contactForm.addEventListener('submit', async (e) => {
     interests: [...formData.getAll('interest')],
     message: formData.get('message') || '',
     // Honeypot
-    website: ''
+    website: formData.get('website') || ''
   };
   
   try {
