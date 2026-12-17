@@ -84,13 +84,70 @@ async function initLandingPage() {
 
 // Contact form handling
 const contactForm = $('contactForm');
-contactForm.addEventListener('submit', (e) => {
+contactForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const data = Object.fromEntries(new FormData(contactForm));
-  // In production, this would send to your backend
-  console.log('Contact form submitted:', data);
-  alert("Thank you for your interest! We'll be in touch soon.");
-  contactForm.reset();
+  
+  const submitBtn = contactForm.querySelector('button[type="submit"]');
+  const originalBtnText = submitBtn.innerHTML;
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Sending...';
+  
+  // Collect form data
+  const formData = new FormData(contactForm);
+  const data = {
+    name: formData.get('name'),
+    email: formData.get('email'),
+    phone: formData.get('phone') || '',
+    farmSize: formData.get('farm-size') || '',
+    interests: [...formData.getAll('interest')],
+    message: formData.get('message') || '',
+    // Honeypot
+    website: formData.get('website') || ''
+  };
+  
+  try {
+    const res = await fetch('/api/contact', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    
+    const result = await res.json();
+    
+    if (res.ok && result.success) {
+      // Show success message
+      showAlert('success', result.message);
+      contactForm.reset();
+    } else {
+      // Show validation/error message
+      showAlert('danger', result.error || 'Submission failed. Please try again.');
+    }
+  } catch (err) {
+    console.error('Contact submission error:', err);
+    showAlert('danger', 'Network error. Please check your connection and try again.');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = originalBtnText;
+  }
 });
+
+function showAlert(type, message) {
+  // Remove existing alerts
+  const existing = contactForm.querySelector('.alert');
+  if (existing) existing.remove();
+  
+  const alert = document.createElement('div');
+  alert.className = `alert alert-${type} alert-dismissible fade show mt-3`;
+  alert.role = 'alert';
+  alert.textContent = message;
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'btn-close';
+  closeButton.setAttribute('aria-label', 'Close');
+  closeButton.addEventListener('click', () => alert.remove());
+  alert.append(closeButton);
+  contactForm.prepend(alert);
+}
 
 initLandingPage();

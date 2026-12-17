@@ -32,7 +32,7 @@ const contactValidation = [
   body('phone')
     .optional({ nullable: true })
     .isString().trim()
-    .matches(/^[\\d\\s\\-\\+\\(\\)]{7,30}$/)
+    .matches(/^[\d\s\-+()]{7,30}$/)
     .withMessage('Invalid phone format (7-30 chars: digits, spaces, +, -, parentheses)')
     .isLength({ max: 30 }),
   

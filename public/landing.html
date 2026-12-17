@@ -313,21 +313,21 @@
               <div class="row g-3">
                 <div class="col-md-6">
                   <label for="name" class="form-label fw-bold">Full Name *</label>
-                  <input type="text" class="form-control" id="name" required>
+                  <input type="text" name="name" class="form-control" id="name" required maxlength="100">
                   <div class="invalid-feedback">Please enter your name.</div>
                 </div>
                 <div class="col-md-6">
                   <label for="email" class="form-label fw-bold">Email Address *</label>
-                  <input type="email" class="form-control" id="email" required>
+                  <input type="email" name="email" class="form-control" id="email" required maxlength="254">
                   <div class="invalid-feedback">Please enter a valid email.</div>
                 </div>
                 <div class="col-md-6">
                   <label for="phone" class="form-label fw-bold">Phone Number</label>
-                  <input type="tel" class="form-control" id="phone">
+                  <input type="tel" name="phone" class="form-control" id="phone" maxlength="30" pattern="[0-9+()\\s-]{7,30}" title="Use 7 to 30 digits, spaces, +, -, or parentheses">
                 </div>
                 <div class="col-md-6">
                   <label for="farm-size" class="form-label fw-bold">Farm Size</label>
-                  <select class="form-select" id="farm-size">
+                  <select name="farm-size" class="form-select" id="farm-size">
                     <option value="">Select farm size</option>
                     <option value="small">Small (1-50 head)</option>
                     <option value="medium">Medium (51-200 head)</option>
@@ -336,27 +336,31 @@
                   </select>
                 </div>
                 <div class="col-12">
-                  <label for="interest" class="form-label fw-bold">What interests you most?</label>
+                  <label class="form-label fw-bold">What interests you most?</label>
                   <div class="form-check">
-                    <input class="form-check-input" type="checkbox" value="calving" id="interest-calving">
+                    <input class="form-check-input" type="checkbox" name="interest" value="calving" id="interest-calving">
                     <label class="form-check-label" for="interest-calving">Calving Management</label>
                   </div>
                   <div class="form-check">
-                    <input class="form-check-input" type="checkbox" value="breeding" id="interest-breeding">
+                    <input class="form-check-input" type="checkbox" name="interest" value="breeding" id="interest-breeding">
                     <label class="form-check-label" for="interest-breeding">Breeding Tracking</label>
                   </div>
                   <div class="form-check">
-                    <input class="form-check-input" type="checkbox" value="health" id="interest-health">
+                    <input class="form-check-input" type="checkbox" name="interest" value="health" id="interest-health">
                     <label class="form-check-label" for="interest-health">Health Records</label>
                   </div>
                   <div class="form-check">
-                    <input class="form-check-input" type="checkbox" value="reports" id="interest-reports">
+                    <input class="form-check-input" type="checkbox" name="interest" value="reports" id="interest-reports">
                     <label class="form-check-label" for="interest-reports">Financial Reports</label>
                   </div>
                 </div>
                 <div class="col-12">
                   <label for="message" class="form-label fw-bold">Message (Optional)</label>
-                  <textarea class="form-control" id="message" rows="3"></textarea>
+                  <textarea name="message" class="form-control" id="message" rows="3" maxlength="2000"></textarea>
+                </div>
+                <!-- Honeypot: hidden via CSS -->
+                <div class="col-12">
+                  <input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none;">
                 </div>
                 <div class="col-12">
                   <button type="submit" class="btn btn-success btn-lg w-100 fw-bold">
