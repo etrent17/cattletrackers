@@ -33,7 +33,7 @@ app.use(
     },
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '100kb' })); // Limit request body to 100KB
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
 // Registered before the session middleware so it never touches the session store.
