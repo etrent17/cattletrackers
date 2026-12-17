@@ -2,6 +2,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { body, validationResult } = require('express-validator');
 const { pool } = require('../db');
+const nodemailer = require('nodemailer');
 
 const router = express.Router();
 
@@ -40,6 +41,55 @@ function handleValidation(req, res, next) {
   next();
 }
 
+// Create transporter (singleton)
+let transporter = null;
+function getTransporter() {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: process.env.CONTACT_SMTP_HOST,
+      port: Number(process.env.CONTACT_SMTP_PORT) || 587,
+      secure: process.env.CONTACT_SMTP_SECURE === 'true',
+      auth: {
+        user: process.env.CONTACT_SMTP_USER,
+        pass: process.env.CONTACT_SMTP_PASS,
+      },
+    });
+  }
+  return transporter;
+}
+
+async function sendContactEmail({ name, email, phone, farmSize, interests, message }) {
+  const transporter = getTransporter();
+  
+  const interestLabels = {
+    calving: 'Calving Management',
+    breeding: 'Breeding Tracking',
+    health: 'Health Records',
+    reports: 'Financial Reports',
+  };
+  
+  const interestList = interests?.map(i => interestLabels[i] || i).join(', ') || 'Not specified';
+  
+  const html = `
+    <h2 style="font-family: sans-serif;">New Contact Form Submission</h2>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Name:</strong> ${name}</p>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Email:</strong> ${email}</p>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Phone:</strong> ${phone || 'Not provided'}</p>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Farm Size:</strong> ${farmSize || 'Not specified'}</p>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Interests:</strong> ${interestList}</p>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Message:</strong></p>
+    <p style="font-family: sans-serif;">${message || 'No message provided'}</p>
+  `;
+  
+  await transporter.sendMail({
+    from: process.env.CONTACT_EMAIL_FROM,
+    to: process.env.CONTACT_EMAIL_TO,
+    subject: `New Contact: ${name} - ${farmSize || 'Unknown'} farm`,
+    html,
+    replyTo: email,
+  });
+}
+
 // POST /api/contact
 router.post('/', contactLimiter, contactValidation, handleValidation, async (req, res) => {
   const { name, email, phone, farmSize, interests, message } = req.body;
@@ -48,20 +98,15 @@ router.post('/', contactLimiter, contactValidation, handleValidation, async (req
   const clientIp = req.ip || req.connection.remoteAddress;
   
   try {
-    // TODO: Implement actual delivery (Prompt 2.3)
-    // For now, log and return success
-    console.log('Contact submission:', { name, email, farmSize, interests, message, clientIp });
-    
-    // In production: send email, create ticket, webhook, etc.
-    // await sendContactEmail({ name, email, phone, farmSize, interests, message });
+    await sendContactEmail({ name, email, phone, farmSize, interests, message });
     
     res.json({ 
       success: true, 
       message: 'Thank you for your interest! We\'ll be in touch soon.' 
     });
   } catch (err) {
-    console.error('Contact form error:', err);
-    res.status(500).json({ error: 'Failed to process your request. Please try again later.' });
+    console.error('Contact email failed:', err);
+    res.status(500).json({ error: 'Failed to send your message. Please try again later or email us directly.' });
   }
 });
 
