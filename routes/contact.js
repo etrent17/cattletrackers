@@ -1,0 +1,113 @@
+const express = require('express');
+const rateLimit = require('express-rate-limit');
+const { body, validationResult } = require('express-validator');
+const { pool } = require('../db');
+const nodemailer = require('nodemailer');
+
+const router = express.Router();
+
+// Rate limiter for contact form (per IP)
+const contactLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  limit: 10, // 10 requests per hour per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many contact requests. Please try again later.' },
+  // Trust proxy is set in app.js (trust proxy = 1)
+});
+
+// Validation rules
+const contactValidation = [
+  body('name').isString().trim().isLength({ min: 1, max: 100 }).withMessage('Name is required (max 100 chars)'),
+  body('email').isString().trim().isEmail().normalizeEmail().withMessage('Valid email is required'),
+  body('phone').optional({ nullable: true }).isString().trim().isLength({ max: 30 }).withMessage('Phone max 30 chars'),
+  body('farmSize').optional({ nullable: true }).isIn(['small', 'medium', 'large', 'very-large']).withMessage('Invalid farm size'),
+  body('interests').optional({ nullable: true }).isArray().withMessage('Interests must be an array'),
+  body('interests.*').optional().isIn(['calving', 'breeding', 'health', 'reports']).withMessage('Invalid interest'),
+  body('message').optional({ nullable: true }).isString().trim().isLength({ max: 2000 }).withMessage('Message max 2000 chars'),
+  // Honeypot field (should be empty)
+  body('website').optional().isString().custom((val) => {
+    if (val && val.length > 0) throw new Error('Spam detected');
+    return true;
+  }),
+];
+
+// Validation error handler
+function handleValidation(req, res, next) {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ error: errors.array()[0].msg, field: errors.array()[0].path });
+  }
+  next();
+}
+
+// Create transporter (singleton)
+let transporter = null;
+function getTransporter() {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: process.env.CONTACT_SMTP_HOST,
+      port: Number(process.env.CONTACT_SMTP_PORT) || 587,
+      secure: process.env.CONTACT_SMTP_SECURE === 'true',
+      auth: {
+        user: process.env.CONTACT_SMTP_USER,
+        pass: process.env.CONTACT_SMTP_PASS,
+      },
+    });
+  }
+  return transporter;
+}
+
+async function sendContactEmail({ name, email, phone, farmSize, interests, message }) {
+  const transporter = getTransporter();
+  
+  const interestLabels = {
+    calving: 'Calving Management',
+    breeding: 'Breeding Tracking',
+    health: 'Health Records',
+    reports: 'Financial Reports',
+  };
+  
+  const interestList = interests?.map(i => interestLabels[i] || i).join(', ') || 'Not specified';
+  
+  const html = `
+    <h2 style="font-family: sans-serif;">New Contact Form Submission</h2>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Name:</strong> ${name}</p>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Email:</strong> ${email}</p>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Phone:</strong> ${phone || 'Not provided'}</p>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Farm Size:</strong> ${farmSize || 'Not specified'}</p>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Interests:</strong> ${interestList}</p>
+    <p style="font-family: sans-serif;"><strong style="font-weight: bold;">Message:</strong></p>
+    <p style="font-family: sans-serif;">${message || 'No message provided'}</p>
+  `;
+  
+  await transporter.sendMail({
+    from: process.env.CONTACT_EMAIL_FROM,
+    to: process.env.CONTACT_EMAIL_TO,
+    subject: `New Contact: ${name} - ${farmSize || 'Unknown'} farm`,
+    html,
+    replyTo: email,
+  });
+}
+
+// POST /api/contact
+router.post('/', contactLimiter, contactValidation, handleValidation, async (req, res) => {
+  const { name, email, phone, farmSize, interests, message } = req.body;
+  
+  // Get verified client IP (from Cloudflare → Caddy → Express)
+  const clientIp = req.ip || req.connection.remoteAddress;
+  
+  try {
+    await sendContactEmail({ name, email, phone, farmSize, interests, message });
+    
+    res.json({ 
+      success: true, 
+      message: 'Thank you for your interest! We\'ll be in touch soon.' 
+    });
+  } catch (err) {
+    console.error('Contact email failed:', err);
+    res.status(500).json({ error: 'Failed to send your message. Please try again later or email us directly.' });
+  }
+});
+
+module.exports = router;

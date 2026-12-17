@@ -126,6 +126,7 @@ app.use('/api/weighings', weighings.router);
 app.use('/api/cattle', require('./routes/cattle'));
 app.use('/api/transactions', require('./routes/transactions'));
 app.use('/api/reports', require('./routes/reports'));
+app.use('/api/contact', require('./routes/contact'));
 
 app.use((err, req, res, next) => {
   // Body the JSON parser could not read (malformed JSON, too large): a client error, not a server error
