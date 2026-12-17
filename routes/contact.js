@@ -13,7 +13,14 @@ const contactLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => req.ip, // Uses trust proxy IP
-  message: { error: 'Too many contact requests. Please try again later.' },
+  handler: (req, res) => {
+    res.status(429).json({
+      success: false,
+      error: 'Too many contact requests. Please try again later.',
+      code: 'RATE_LIMITED',
+      retryAfter: 3600,
+    });
+  },
 });
 
 // Origin verification middleware
@@ -29,7 +36,11 @@ function verifyOrigin(req, res, next) {
     return next();
   }
   
-  return res.status(403).json({ error: 'Invalid origin' });
+  return res.status(403).json({
+    success: false,
+    error: 'Invalid origin',
+    code: 'INVALID_ORIGIN'
+  });
 }
 
 // Validation rules
@@ -88,7 +99,14 @@ const contactValidation = [
 function handleValidation(req, res, next) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
-    return res.status(400).json({ error: errors.array()[0].msg, field: errors.array()[0].path });
+    const err = errors.array()[0];
+    const isSpam = err.msg === 'Spam detected';
+    return res.status(400).json({ 
+      success: false, 
+      error: err.msg, 
+      field: isSpam ? undefined : err.path, 
+      code: isSpam ? 'SPAM_DETECTED' : 'VALIDATION_ERROR' 
+    });
   }
   next();
 }
@@ -159,7 +177,11 @@ router.post('/', verifyOrigin, contactLimiter, contactValidation, handleValidati
     });
   } catch (err) {
     console.error('Contact email failed:', err);
-    res.status(500).json({ error: 'Failed to send your message. Please try again later or email us directly.' });
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to process your request. Please try again later.', 
+      code: 'SERVER_ERROR' 
+    });
   }
 });
 
