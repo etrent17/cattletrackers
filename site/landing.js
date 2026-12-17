@@ -87,6 +87,9 @@ const contactForm = $('contactForm');
 contactForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   
+  // Remove existing invalid classes
+  contactForm.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+  
   const submitBtn = contactForm.querySelector('button[type="submit"]');
   const originalBtnText = submitBtn.innerHTML;
   submitBtn.disabled = true;
@@ -120,8 +123,18 @@ contactForm.addEventListener('submit', async (e) => {
       showAlert('success', result.message);
       contactForm.reset();
     } else {
-      // Show validation/error message
-      showAlert('danger', result.error || 'Submission failed. Please try again.');
+      // Handle specific error codes
+      let message = result.error || 'Submission failed. Please try again.';
+      if (result.code === 'RATE_LIMITED') {
+        message = `Too many requests. Please wait ${Math.ceil((result.retryAfter || 3600) / 60)} minutes.`;
+      } else if (result.code === 'VALIDATION_ERROR' && result.field) {
+        // Highlight specific field
+        const fieldEl = contactForm.querySelector(`[name="${result.field}"]`);
+        if (fieldEl) {
+          fieldEl.classList.add('is-invalid');
+        }
+      }
+      showAlert('danger', message);
     }
   } catch (err) {
     console.error('Contact submission error:', err);
