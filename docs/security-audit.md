@@ -1,0 +1,231 @@
+# Security Audit Report
+
+**Date:** 2025-12-17
+**Branch:** main
+**Commit:** 58f852a
+
+---
+
+## Executive Summary
+
+This report identifies security hardening gaps in the Cattle Trackers application, focusing on:
+1. **CDN dependencies** without Subresource Integrity (SRI)
+2. **Missing security headers** on static assets served by Caddy
+3. **Rate limiting gaps** on authenticated API endpoints
+4. **Session/cookie configuration** improvements for production
+
+---
+
+## 1. CDN Dependencies (External Resource Risk)
+
+### Current State
+
+| Resource | Source | SRI Hash | Used In |
+|----------|--------|----------|---------|
+| Bootstrap 5.3.3 CSS | `cdn.jsdelivr.net` | ❌ Missing | `public/index.html`, `public/landing.html` |
+| Bootstrap 5.3.3 JS | `cdn.jsdelivr.net` | ❌ Missing | `public/index.html` |
+| Font Awesome 6.5.2 CSS | `cdnjs.cloudflare.com` | ✅ Present | `public/index.html`, `public/landing.html`, `site/index.html` |
+| OpenStreetMap Tiles | `tile.openstreetmap.org` | N/A (images) | Map feature |
+
+### Risk
+
+- **No SRI on Bootstrap** — if jsdelivr is compromised, malicious CSS/JS executes in users' browsers
+- **`unsafe-inline` styles** allowed in CSP (required for inline `<style>` in landing pages)
+- CDN connectivity required for first load (offline caches via service worker after first visit)
+
+### Recommendation
+
+**Option A: Add SRI hashes** (quick fix)
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+        crossorigin="anonymous"></script>
+```
+
+**Option B: Self-host** (eliminates CDN risk, improves offline reliability)
+```bash
+# Copy to public/vendor/ at build time
+cp node_modules/bootstrap/dist/css/bootstrap.min.css public/vendor/
+cp node_modules/bootstrap/dist/js/bootstrap.bundle.min.js public/vendor/
+cp node_modules/@fortawesome/fontawesome-free/css/all.min.css public/vendor/
+```
+
+---
+
+## 2. Missing Security Headers (Caddyfile)
+
+### Current State
+
+Caddyfile only sets:
+```caddy
+header {
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    Permissions-Policy "geolocation=(), microphone=(), camera=()"
+}
+```
+
+### Missing Headers (Should Add)
+
+| Header | Purpose |
+|--------|---------|
+| `Content-Security-Policy` | Primary XSS defense — currently only set by Helmet in Express (doesn't cover Caddy-served static assets) |
+| `X-Frame-Options: DENY` | Prevent clickjacking |
+| `X-XSS-Protection: 0` | Disable legacy XSS auditor |
+| `Cross-Origin-Opener-Policy: same-origin` | Isolate browsing context |
+| `Cross-Origin-Resource-Policy: same-origin` | Protect resources from speculative execution |
+
+### Critical Gap
+
+**CSP is set by Helmet in Express (`app.js`), not Caddy.** This means:
+- CSP applies to `/api/*` and app-served HTML (`/`, `/index.html`, `/login.html`)
+- **Static assets served by Caddy** (`/styles.css`, `/landing.html`, `/site/*`) **do NOT get CSP**
+
+### Recommended Caddyfile Addition
+
+```caddy
+# Global security headers (applies to all sites)
+{
+    header {
+        # Existing
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+        
+        # New - add these
+        X-Frame-Options "DENY"
+        X-XSS-Protection "0"
+        Cross-Origin-Opener-Policy "same-origin"
+        Cross-Origin-Resource-Policy "same-origin"
+        
+        # CSP for static assets (match Helmet's policy or stricter)
+        # Note: Adjust 'unsafe-inline' if you move inline styles to CSS files
+        Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data: https://tile.openstreetmap.org https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com"
+    }
+}
+```
+
+---
+
+## 3. Rate Limiting Gaps
+
+### Current Protection
+
+| Endpoint | Limit | Scope |
+|----------|-------|-------|
+| Auth endpoints (`/api/auth/*`) | 20 req/15min | Per IP |
+| Demo (`/api/auth/demo`) | 10 req/hr | Per IP |
+| Password change | 10 req/15min | Per user |
+| Contact form | 10 req/hr | Per IP + origin check |
+
+### Gap
+
+**No rate limiting on authenticated API endpoints** (`/api/cattle`, `/api/reports`, `/api/transactions`, etc.)
+
+### Recommendation
+
+Add global rate limiter for authenticated routes:
+```javascript
+// In app.js, after session middleware
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  limit: 100, // 100 requests per minute per user
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `user:${req.session.userId}`, // per-user
+  skip: (req) => !req.session.userId, // only authenticated
+});
+app.use('/api/', apiLimiter); // Apply to all /api/* routes
+```
+
+---
+
+## 4. Session/Cookie Hardening
+
+### Current Configuration (`app.js`)
+
+```javascript
+cookie: {
+  httpOnly: true,
+  sameSite: 'lax',        // Consider 'strict' for SPA
+  secure: process.env.COOKIE_SECURE === 'true',  // Must be true in prod
+  maxAge: 7 * 24 * 60 * 60 * 1000,  // 7 days
+}
+```
+
+### Recommendations
+
+| Setting | Current | Recommended (Production) |
+|---------|---------|--------------------------|
+| `COOKIE_SECURE` | `false` (default) | `true` |
+| `sameSite` | `'lax'` | `'strict'` (or keep `'lax'` with CSRF tokens) |
+| Cookie prefix | None | `__Host-` prefix (requires `secure`, `path=/`, no `domain`) |
+| Session regeneration | On password change only | Also on login (already done via `req.session.regenerate()`) |
+
+---
+
+## 5. Production Environment Variables
+
+### Required `.env` Settings for Production
+
+```bash
+# .env.production
+COOKIE_SECURE=true
+HSTS=true
+HSTS_MAX_AGE=31536000
+DEMO_MODE=false
+ALLOW_OPEN_SIGNUP=false
+NODE_ENV=production
+```
+
+### Caddy/Cloudflare TLS
+
+- **TLS terminated at Cloudflare edge** (not Caddy) — `auto_https off` in Caddyfile
+- Cloudflare Tunnel → HTTP to Caddy on private network
+- HSTS should be enabled at **both** Cloudflare (edge) and Helmet (application)
+
+---
+
+## 6. Prioritized Action Plan
+
+| Priority | Task | Effort |
+|----------|------|--------|
+| **P0** | Add CSP headers in Caddyfile for static assets | Low |
+| **P0** | Set `COOKIE_SECURE=true`, `HSTS=true` in production `.env` | Low |
+| **P0** | Add `X-Frame-Options`, `COOP`, `CORP` headers in Caddy | Low |
+| **P1** | Add SRI hashes to Bootstrap CDN links | Low |
+| **P1** | Add rate limiting on authenticated API routes (100 req/min/user) | Medium |
+| **P2** | Consider `sameSite: 'strict'` for session cookie | Low |
+| **P2** | Add `__Host-` prefix to session cookie name | Low |
+| **P3** | Self-host Bootstrap/Font Awesome (eliminate CDN dependency) | Medium |
+| **P3** | Move inline `<style>` blocks to CSS files (remove `'unsafe-inline'`) | Medium |
+
+---
+
+## 7. Testing Checklist
+
+After implementing changes:
+
+- [ ] CSP headers present on `/styles.css`, `/landing.html`, `/site/index.html` (curl -I)
+- [ ] `X-Frame-Options: DENY` on all responses
+- [ ] Session cookie has `Secure`, `HttpOnly`, `SameSite=Strict` (or Lax)
+- [ ] Rate limiting triggers on `/api/cattle` after 100 req/min
+- [ ] SRI validation passes in browser DevTools (Network tab → check integrity)
+- [ ] Offline functionality still works (service worker caches self-hosted assets)
+- [ ] All e2e tests pass (`npm run test:e2e`)
+
+---
+
+## References
+
+- [MDN: Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP)
+- [OWASP: Secure Headers](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
+- [SRI Hash Generator](https://www.srihash.org/)
+- [Caddy Security Headers](https://caddyserver.com/docs/caddyfile/directives/header)
+
+---
+
+*Report generated from codebase analysis at commit 58f852a*
