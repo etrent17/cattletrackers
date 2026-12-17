@@ -12,9 +12,25 @@ const contactLimiter = rateLimit({
   limit: 10, // 10 requests per hour per IP
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => req.ip, // Uses trust proxy IP
   message: { error: 'Too many contact requests. Please try again later.' },
-  // Trust proxy is set in app.js (trust proxy = 1)
 });
+
+// Origin verification middleware
+function verifyOrigin(req, res, next) {
+  const origin = req.headers.origin;
+  const allowedOrigins = [
+    `https://${process.env.LANDING_DOMAIN}`,
+    `https://${process.env.LANDING_WWW_DOMAIN}`,
+  ];
+  
+  // Allow same-origin (no Origin header) or allowed origins
+  if (!origin || allowedOrigins.includes(origin)) {
+    return next();
+  }
+  
+  return res.status(403).json({ error: 'Invalid origin' });
+}
 
 // Validation rules
 const contactValidation = [
@@ -91,11 +107,12 @@ async function sendContactEmail({ name, email, phone, farmSize, interests, messa
 }
 
 // POST /api/contact
-router.post('/', contactLimiter, contactValidation, handleValidation, async (req, res) => {
+router.post('/', verifyOrigin, contactLimiter, contactValidation, handleValidation, async (req, res) => {
   const { name, email, phone, farmSize, interests, message } = req.body;
   
   // Get verified client IP (from Cloudflare → Caddy → Express)
   const clientIp = req.ip || req.connection.remoteAddress;
+  console.log('Contact form submission - Client IP:', clientIp, 'Headers:', req.headers['x-forwarded-for'], req.headers['cf-connecting-ip']);
   
   try {
     await sendContactEmail({ name, email, phone, farmSize, interests, message });
