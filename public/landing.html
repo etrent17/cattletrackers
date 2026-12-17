@@ -310,24 +310,25 @@
           
           <div class="contact-form text-dark">
             <form id="contactForm" novalidate>
+              <input type="text" name="website" style="display:none !important;" tabindex="-1" aria-hidden="true">
               <div class="row g-3">
                 <div class="col-md-6">
                   <label for="name" class="form-label fw-bold">Full Name *</label>
-                  <input type="text" class="form-control" id="name" required>
+                  <input type="text" class="form-control" id="name" name="name" required>
                   <div class="invalid-feedback">Please enter your name.</div>
                 </div>
                 <div class="col-md-6">
                   <label for="email" class="form-label fw-bold">Email Address *</label>
-                  <input type="email" class="form-control" id="email" required>
+                  <input type="email" class="form-control" id="email" name="email" required>
                   <div class="invalid-feedback">Please enter a valid email.</div>
                 </div>
                 <div class="col-md-6">
                   <label for="phone" class="form-label fw-bold">Phone Number</label>
-                  <input type="tel" class="form-control" id="phone">
+                  <input type="tel" class="form-control" id="phone" name="phone">
                 </div>
                 <div class="col-md-6">
                   <label for="farm-size" class="form-label fw-bold">Farm Size</label>
-                  <select class="form-select" id="farm-size">
+                  <select class="form-select" id="farm-size" name="farm-size">
                     <option value="">Select farm size</option>
                     <option value="small">Small (1-50 head)</option>
                     <option value="medium">Medium (51-200 head)</option>
@@ -338,25 +339,25 @@
                 <div class="col-12">
                   <label for="interest" class="form-label fw-bold">What interests you most?</label>
                   <div class="form-check">
-                    <input class="form-check-input" type="checkbox" value="calving" id="interest-calving">
+                    <input class="form-check-input" type="checkbox" value="calving" id="interest-calving" name="interest">
                     <label class="form-check-label" for="interest-calving">Calving Management</label>
                   </div>
                   <div class="form-check">
-                    <input class="form-check-input" type="checkbox" value="breeding" id="interest-breeding">
+                    <input class="form-check-input" type="checkbox" value="breeding" id="interest-breeding" name="interest">
                     <label class="form-check-label" for="interest-breeding">Breeding Tracking</label>
                   </div>
                   <div class="form-check">
-                    <input class="form-check-input" type="checkbox" value="health" id="interest-health">
+                    <input class="form-check-input" type="checkbox" value="health" id="interest-health" name="interest">
                     <label class="form-check-label" for="interest-health">Health Records</label>
                   </div>
                   <div class="form-check">
-                    <input class="form-check-input" type="checkbox" value="reports" id="interest-reports">
+                    <input class="form-check-input" type="checkbox" value="reports" id="interest-reports" name="interest">
                     <label class="form-check-label" for="interest-reports">Financial Reports</label>
                   </div>
                 </div>
                 <div class="col-12">
                   <label for="message" class="form-label fw-bold">Message (Optional)</label>
-                  <textarea class="form-control" id="message" rows="3"></textarea>
+                  <textarea class="form-control" id="message" name="message" rows="3"></textarea>
                 </div>
                 <div class="col-12">
                   <button type="submit" class="btn btn-success btn-lg w-100 fw-bold">
