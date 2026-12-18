@@ -21,7 +21,7 @@
 }
 
 # Landing site - example.com
-http://example.com {
+example.com {
     root * /usr/share/caddy
     encode gzip zstd
 

@@ -1,0 +1,72 @@
+name: Docker PR smoke
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-smoke-\${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Build and smoke-test Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cattle
+          POSTGRES_PASSWORD: cattle
+          POSTGRES_DB: cattle
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cattle -d cattle"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build --pull --tag cattletrackers:pr .
+
+      - name: Start image
+        run: |
+          docker run --detach --name cattletrackers-pr --network host \
+            -e PORT=3000 \
+            -e DATABASE_URL=postgres://cattle:cattle@localhost:5432/cattle \
+            -e SESSION_SECRET=ci-only-secret \
+            -e DEMO_MODE=true \
+            cattletrackers:pr
+
+      - name: Check container endpoints
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/health >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+
+          curl -fsS http://localhost:3000/api/health
+          curl -fsS http://localhost:3000/api/auth/status | grep -q '"demoEnabled":true'
+          curl -fsS -o /dev/null http://localhost:3000/login.html
+          curl -fsS -X POST -c jar http://localhost:3000/api/auth/demo | grep -q '"user"'
+          test "$(curl -fsS -b jar http://localhost:3000/api/cattle | grep -o '"tagNumber"' | wc -l)" -ge 8
+          echo "Docker smoke test passed"
+
+      - name: Container logs
+        if: always()
+        run: docker logs cattletrackers-pr || true
+
+      - name: Remove container
+        if: always()
+        run: docker rm -f cattletrackers-pr || true
