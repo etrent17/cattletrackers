@@ -105,7 +105,7 @@ contactForm.addEventListener('submit', async (e) => {
     interests: [...formData.getAll('interest')],
     message: formData.get('message') || '',
     // Honeypot
-    website: ''
+    website: formData.get('website')
   };
 
   // Add timeout (10 seconds)
@@ -141,7 +141,19 @@ contactForm.addEventListener('submit', async (e) => {
         message = `Too many requests. Please wait ${Math.ceil((result.retryAfter || 3600) / 60)} minutes.`;
       } else if (result.code === 'VALIDATION_ERROR' && result.field) {
         // Highlight specific field
-        const fieldEl = contactForm.querySelector(`[name="${result.field}"]`);
+        let fieldEl;
+        if (result.field === 'farmSize') {
+          fieldEl = contactForm.querySelector('[name="farm-size"]');
+        } else if (result.field === 'name') {
+          fieldEl = contactForm.querySelector('[name="name"]');
+        } else if (result.field === 'email') {
+          fieldEl = contactForm.querySelector('[name="email"]');
+        } else if (result.field === 'phone') {
+          fieldEl = contactForm.querySelector('[name="phone"]');
+        } else if (result.field === 'message') {
+          fieldEl = contactForm.querySelector('[name="message"]');
+        }
+        
         if (fieldEl) {
           fieldEl.classList.add('is-invalid');
           fieldEl.focus();
