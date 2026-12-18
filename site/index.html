@@ -138,17 +138,6 @@
         </div>
       </div>
     </div>
-    <script>
-      fetch('/api/public/stats').then(r => r.json()).then(d => {
-        document.getElementById('stat-farms').textContent = d.farms.toLocaleString() + '+';
-        document.getElementById('stat-cattle').textContent = d.cattle.toLocaleString() + '+';
-        if (d.uptime) document.getElementById('stat-uptime').textContent = d.uptime + '%';
-      }).catch(() => {
-        document.getElementById('stat-farms').textContent = '—';
-        document.getElementById('stat-cattle').textContent = '—';
-        document.getElementById('stat-uptime').textContent = '—';
-      });
-    </script>
   </section>
 
   <!-- Features Section -->
@@ -364,10 +353,5 @@
   </footer>
 
   <script type="module" src="landing.js"></script>
-<script>
-  document.getElementById('copyright-year').textContent = new Date().getFullYear();
-</script>
 </body>
 </html>
-```
-<channel|><|tool_call>call:write_file{content:
