@@ -1,0 +1,94 @@
+# Staging validation override (Prompt 3.2: Staging Validation).
+#
+# Usage:
+#   cp .env.staging .env   # then fill in the placeholders, especially
+#                          # STAGING_CLOUDFLARE_TUNNEL_TOKEN
+#   docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+#
+# Runs the production-like stack behind a separate Cloudflare Tunnel route,
+# so staging can be validated before production DNS/routes change (Prompt 3.4):
+# - Caddy serves the landing site (staging.example.com) and proxies the app
+#   (app-staging.example.com) using Caddyfile.staging. Cloudflare terminates
+#   TLS at the edge; the tunnel origin is plain HTTP on caddy:80, so Caddy
+#   publishes no host ports.
+# - cloudflared connects with the staging tunnel token
+#   (STAGING_CLOUDFLARE_TUNNEL_TOKEN), a separate tunnel from production.
+# - The app runs with production-like security settings (secure cookies, HSTS
+#   with a short max-age for testing) and DEMO_MODE enabled.
+#
+# Cloudflare Tunnel setup (manual, one-time):
+# 1. Create a staging tunnel in Cloudflare Zero Trust.
+# 2. Add two public hostnames: staging.example.com and
+#    app-staging.example.com; both point to http://caddy:80 (private network).
+# 3. Copy the tunnel token into STAGING_CLOUDFLARE_TUNNEL_TOKEN in .env.
+
+networks:
+  caddy-app:
+  app-db:
+  caddy-cloudflared:
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    # No host ports: the Cloudflare Tunnel connects to caddy:80 on the
+    # private network (same topology as production).
+    volumes:
+      - ./Caddyfile.staging:/etc/caddy/Caddyfile:ro
+      - ./site:/usr/share/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    networks:
+      - caddy-app
+      - caddy-cloudflared
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:80/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run --token ${STAGING_CLOUDFLARE_TUNNEL_TOKEN}
+    environment:
+      CLOUDFLARE_TUNNEL_TOKEN: ${STAGING_CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - caddy
+    networks:
+      - caddy-cloudflared
+    healthcheck:
+      test: ["CMD-SHELL", "cloudflared tunnel info || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  app:
+    networks:
+      - caddy-app
+      - app-db
+    environment:
+      # Production-like security for staging validation.
+      COOKIE_SECURE: "true"
+      HSTS: "true"
+      # Short max-age so a bad HSTS policy can expire quickly while testing.
+      HSTS_MAX_AGE: "300"
+      # Demo login enabled for validation.
+      DEMO_MODE: "true"
+      # The base compose publishes the app port from ${APP_BIND:-0.0.0.0}
+      # (.env sets APP_BIND=127.0.0.1 for staging), so the app is only
+      # reachable from the host itself; public traffic goes through the
+      # tunnel -> Caddy path.
+      APP_BIND: "127.0.0.1"
+
+  db:
+    networks:
+      - app-db
