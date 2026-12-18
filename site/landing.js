@@ -45,24 +45,6 @@ function handleDemoExpired() {
   $('contact').scrollIntoView({ behavior: 'smooth' });
 }
 
-function setupDemoButton() {
-  const btn = $('demo-btn');
-  btn.addEventListener('click', async (e) => {
-    e.preventDefault();
-    btn.classList.add('disabled');
-    try {
-      const data = await postDemo();
-      if (data.demoExpired) return handleDemoExpired();
-      window.location.replace('/');
-    } catch (err) {
-      console.error(err);
-      window.location.href = '/login.html'; // the sign-in page explains what went wrong
-    } finally {
-      btn.classList.remove('disabled');
-    }
-  });
-}
-
 async function initLandingPage() {
   try {
     const status = await fetchAuthStatus();
@@ -74,7 +56,6 @@ async function initLandingPage() {
 
     if (status.demoEnabled) {
       $('demo-container').classList.remove('d-none');
-      setupDemoButton();
       startDemoTimer();
     }
   } catch (error) {
