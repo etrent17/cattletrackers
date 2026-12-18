@@ -107,16 +107,28 @@ contactForm.addEventListener('submit', async (e) => {
     // Honeypot
     website: formData.get('website') || ''
   };
+
+  // Add timeout (10 seconds)
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
   
   try {
     const res = await fetch('/api/contact', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      body: JSON.stringify(data),
+      signal: controller.signal,
     });
     
-    const result = await res.json();
+    clearTimeout(timeoutId);
+    
+    let result;
+    try {
+      result = await res.json();
+    } catch {
+      result = { success: false, error: 'Invalid server response', code: 'INVALID_RESPONSE' };
+    }
     
     if (res.ok && result.success) {
       // Show success message
@@ -129,16 +141,34 @@ contactForm.addEventListener('submit', async (e) => {
         message = `Too many requests. Please wait ${Math.ceil((result.retryAfter || 3600) / 60)} minutes.`;
       } else if (result.code === 'VALIDATION_ERROR' && result.field) {
         // Highlight specific field
-        const fieldEl = contactForm.querySelector(`[name="${result.field}"]`);
+        let fieldEl;
+        if (result.field === 'farmSize') {
+          fieldEl = contactForm.querySelector('[name="farm-size"]');
+        } else if (result.field === 'name') {
+          fieldEl = contactForm.querySelector('[name="name"]');
+        } else if (result.field === 'email') {
+          fieldEl = contactForm.querySelector('[name="email"]');
+        } else if (result.field === 'phone') {
+          fieldEl = contactForm.querySelector('[name="phone"]');
+        } else if (result.field === 'message') {
+          fieldEl = contactForm.querySelector('[name="message"]');
+        }
+        
         if (fieldEl) {
           fieldEl.classList.add('is-invalid');
+          fieldEl.focus();
         }
       }
       showAlert('danger', message);
     }
   } catch (err) {
-    console.error('Contact submission error:', err);
-    showAlert('danger', 'Network error. Please check your connection and try again.');
+    clearTimeout(timeoutId);
+    if (err.name === 'AbortError') {
+      showAlert('danger', 'Request timed out. Please try again.');
+    } else {
+      console.error('Contact submission error:', err);
+      showAlert('danger', 'Network error. Please check your connection and try again.');
+    }
   } finally {
     submitBtn.disabled = false;
     submitBtn.innerHTML = originalBtnText;

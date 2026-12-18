@@ -13,7 +13,7 @@
 
 # Landing site - example.com
 example.com {
-    root * /srv/site
+    root * /usr/share/caddy
     encode gzip zstd
 
     # Security headers (see Prompt 2.11 for full CSP)
