@@ -1,0 +1,94 @@
+# Local development override (Prompt 3.1: Local Validation).
+#
+# Usage:
+#   docker compose --env-file .env.local \
+#     -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#
+# Runs the same app + db as production, but:
+# - Caddy serves the landing site and the app over plain HTTP on host port
+#   8080 using Caddyfile.local. Caddyfile.local sets `auto_https off`, so
+#   Caddy never contacts ACME: no Let's Encrypt or other public certificate
+#   requests, including for example.com.
+# - No Cloudflare Tunnel: cloudflared is a production-only service (it is
+#   defined in docker-compose.prod.yml) and is simply not part of the local
+#   stack, so there is nothing to disable here.
+# - A local SMTP sink (MailPit) receives contact form mail instead of a real
+#   provider, so the contact form works fully offline.
+#
+# Hostnames: lvh.me and *.lvh.me resolve to 127.0.0.1, so the landing site
+# is reachable at http://lvh.me:8080/ and the app at
+# http://app.lvh.me:8080/ once DNS resolves (or via curl --resolve).
+
+networks:
+  caddy-app:
+  app-db:
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      # Caddy listens on :80 inside the container; publish on 8080 by default
+      # so the local stack never fights anything already using 80/443.
+      # Override LOCAL_HTTP_PORT in .env.local if 8080 is taken on the host.
+      - "${LOCAL_HTTP_PORT:-8080}:80"
+      # Reserved for optional local TLS (Caddy `local_certs`). Unused while
+      # Caddyfile.local runs HTTP-only.
+      - "${LOCAL_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./Caddyfile.local:/etc/caddy/Caddyfile:ro
+      - ./site:/usr/share/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      # No Cloudflare Tunnel locally. Kept explicit for parity with prod.
+      CLOUDFLARE_TUNNEL_TOKEN: ""
+      # Used by Caddyfile.local to build the www -> bare-domain redirect URL
+      # with the correct host port.
+      LOCAL_HTTP_PORT: ${LOCAL_HTTP_PORT:-8080}
+    depends_on:
+      - app
+    networks:
+      - caddy-app
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:80/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # Local SMTP sink for the contact form (Prompt 2.2/2.3 delivery path).
+  # docker-compose.local.yml points the app at mailpit:1025 via .env.local /
+  # the app environment below, so submissions succeed without a real provider.
+  # Web UI (optional): publish 8025:8025 and open http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:latest
+    networks:
+      - app-db
+    restart: unless-stopped
+
+  app:
+    networks:
+      - caddy-app
+      - app-db
+    environment:
+      # Local-friendly security defaults: no secure cookies, no HSTS, demo
+      # button enabled on the login page.
+      COOKIE_SECURE: "false"
+      HSTS: "false"
+      DEMO_MODE: "true"
+      # Contact form delivers to the local MailPit sink, not a real provider.
+      CONTACT_SMTP_HOST: mailpit
+      CONTACT_SMTP_PORT: "1025"
+      CONTACT_SMTP_SECURE: "false"
+      # Host port publication for direct app access (see base compose).
+      APP_BIND: "0.0.0.0"
+      APP_PORT: "3036"
+
+  db:
+    networks:
+      - app-db
