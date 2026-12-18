@@ -1,0 +1,89 @@
+# Cattle Trackers - Local Development Caddy Configuration (Prompt 3.1)
+#
+# HTTP only. `auto_https off` means Caddy never contacts ACME: no Let's
+# Encrypt or other public certificate requests, including for example.com.
+#
+# lvh.me and *.lvh.me resolve to 127.0.0.1. Caddy listens on :80 inside the
+# container; the compose override publishes it on host port 8080 by default
+# (override LOCAL_HTTP_PORT in .env.local if 8080 is taken). Site addresses
+# below therefore carry no port, so any host port works:
+#   landing site:  http://lvh.me:8080/     (www.lvh.me redirects to it)
+#   app:           http://app.lvh.me:8080/
+# localhost:8080 also serves the landing site for convenience.
+
+# Global options
+{
+    # No automatic HTTPS locally: plain HTTP sites only, zero ACME traffic.
+    auto_https off
+
+    # Admin API for local debugging
+    admin :2019
+
+    # For HTTPS locally instead, uncomment the line below (Caddy then uses
+    # its private local CA - still no public ACME requests) and trust the
+    # Caddy root certificate on the host.
+    # local_certs
+}
+
+# Landing site, shared by lvh.me and localhost via a snippet.
+(landing) {
+    root * /usr/share/caddy
+    encode gzip zstd
+
+    # The landing page's JS calls /api/auth/* and /api/contact on its own
+    # origin; proxy all of /api/* to the app container.
+    @api path /api/*
+    handle @api {
+        reverse_proxy app:3000 {
+            header_up Host {host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    # Health check endpoint for Caddy itself
+    handle /health {
+        respond "OK" 200
+    }
+
+    handle {
+        header {
+            X-Content-Type-Options "nosniff"
+            Referrer-Policy "strict-origin-when-cross-origin"
+        }
+
+        file_server {
+            browse off
+        }
+    }
+}
+
+# Landing site - lvh.me resolves to 127.0.0.1
+http://lvh.me {
+    import landing
+}
+
+# www redirect - same behaviour as production (308 to the bare domain).
+# LOCAL_HTTP_PORT is injected by docker-compose.local.yml so the redirect
+# keeps the right host port.
+http://www.lvh.me {
+    header {
+        X-Content-Type-Options "nosniff"
+    }
+    redir http://lvh.me:{$LOCAL_HTTP_PORT}{uri} permanent
+}
+
+# Convenience alias for quick local checks
+http://localhost {
+    import landing
+}
+
+# Application - app.lvh.me resolves to 127.0.0.1
+http://app.lvh.me {
+    reverse_proxy app:3000 {
+        # Preserve host header for app routing
+        header_up Host {host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-For {remote}
+        header_up X-Real-IP {remote}
+    }
+}

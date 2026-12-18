@@ -2,6 +2,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { validationResult } = require('express-validator');
 const { contactValidation } = require('../lib/contact-validation');
+const { ipKeyGenerator } = require('express-rate-limit');
 const nodemailer = require('nodemailer');
 
 const router = express.Router();
@@ -12,7 +13,9 @@ const contactLimiter = rateLimit({
   limit: 10, // 10 requests per hour per IP
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => req.ip, // Uses trust proxy IP
+  // ipKeyGenerator hashes IPv6 addresses into /64 subnets so IPv6 clients
+  // cannot bypass the limit by rotating addresses (required by express-rate-limit v8).
+  keyGenerator: (req) => ipKeyGenerator(req.ip), // Uses trust proxy IP
   handler: (req, res) => {
     res.status(429).json({
       success: false,
@@ -23,19 +26,33 @@ const contactLimiter = rateLimit({
   },
 });
 
-// Origin verification middleware
+// Origin verification middleware.
+// Compares the Origin's hostname (ignoring scheme and port) against the
+// configured landing domains, so the form also works over plain HTTP and on
+// non-default ports during local validation (Prompt 3.1: http://lvh.me:8080).
+// Cross-site origins are still rejected: only pages served from our own
+// landing domains can produce a matching Origin.
 function verifyOrigin(req, res, next) {
   const origin = req.headers.origin;
-  const allowedOrigins = [
-    `https://${process.env.LANDING_DOMAIN}`,
-    `https://${process.env.LANDING_WWW_DOMAIN}`,
-  ];
-  
+
   // Allow same-origin (no Origin header) or allowed origins
-  if (!origin || allowedOrigins.includes(origin)) {
+  if (!origin) return next();
+
+  let originHost;
+  try {
+    originHost = new URL(origin).hostname;
+  } catch {
+    originHost = ''; // Unparseable Origin: treat as untrusted
+  }
+
+  const allowedHosts = [process.env.LANDING_DOMAIN, process.env.LANDING_WWW_DOMAIN]
+    .filter(Boolean)
+    .map((domain) => domain.toLowerCase());
+
+  if (allowedHosts.includes(originHost.toLowerCase())) {
     return next();
   }
-  
+
   return res.status(403).json({
     success: false,
     error: 'Invalid origin',

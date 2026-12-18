@@ -49,6 +49,19 @@ test('allows same-origin requests and the configured landing domains', async () 
   assert.equal(sentMessages.length, 2);
 });
 
+test('allows landing-domain origins over http and non-default ports (local validation)', async () => {
+  // Prompt 3.1: the local stack serves the landing site as
+  // http://<LANDING_DOMAIN>:8080, so the origin check must not require
+  // https or a default port.
+  await request(app)
+    .post('/api/contact')
+    .set('Origin', 'http://example.test:8080')
+    .send(submission)
+    .expect(200);
+
+  assert.equal(sentMessages.length, 1);
+});
+
 test('rejects an untrusted Origin without sending email', async () => {
   const response = await request(app)
     .post('/api/contact')

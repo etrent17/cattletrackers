@@ -13,6 +13,10 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
       SESSION_SECRET: ${SESSION_SECRET}
+      # Domains used by the app for contact-form origin verification
+      # (routes/contact.js verifyOrigin).
+      LANDING_DOMAIN: ${LANDING_DOMAIN}
+      LANDING_WWW_DOMAIN: ${LANDING_WWW_DOMAIN}
       DEMO_MODE: ${DEMO_MODE:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       HSTS: ${HSTS:-false}
