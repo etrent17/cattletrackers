@@ -133,3 +133,21 @@ curl -I http://localhost/ -H "Host: example.com" | grep -i content-security-poli
 
 ## Next Task
 Prompt 2.13: Automated Contact Form Tests (depends on this)
+
+## Decision (2026-12-18)
+
+**Option A: Keep CDN with Subresource Integrity (SRI).**
+
+- Bootstrap 5.3.3 (CSS + JS bundle) from `cdn.jsdelivr.net` and Font Awesome
+  6.5.2 from `cdnjs.cloudflare.com` are pinned to exact versions and loaded
+  with `integrity` + `crossorigin` attributes. Hashes were verified against
+  the live CDN files (sha384/sha512) before being added.
+- Rationale: matches the CSP already shipped in Prompt 2.11 (Caddyfile and
+  Helmet config in app.js allow exactly these two CDN domains), keeps the
+  service-worker CDN caching strategy in `site/service-worker.js`, and is
+  the lower-maintenance option. SRI mitigates the main CDN risk (tampered
+  assets) by forcing the browser to reject any payload that does not match
+  the pinned hash.
+- Option B (self-hosted assets under `site/assets/` with a stricter
+  `'self'`-only CSP) is documented above as the future hardening path if
+  higher security or true offline capability is ever required.
