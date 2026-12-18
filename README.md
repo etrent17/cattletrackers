@@ -18,6 +18,7 @@ Cattle Trackers is a livestock management web application: an Express server, a 
 - User management for admins (add, remove, change roles), and a settings page with password change
 - Offline use for cattle records: the herd stays visible without a connection, cattle can be added, edited and deleted, and the changes sync when the connection returns (see the user guide, "Working offline")
 - A Docker-based installer
+- A public marketing landing site with a contact form, plus a production deployment configuration that serves the landing site and the app on separate hostnames behind Caddy and a Cloudflare Tunnel (see "Production landing deployment status" below)
 - Automated tests (unit, API, and a browser smoke test) that also run on GitHub for every push and pull request
 
 ## What does not exist yet
@@ -25,6 +26,29 @@ Cattle Trackers is a livestock management web application: an Express server, a 
 - Offline use of anything but cattle records: calvings, weights, treatments, breedings, financial records and reports need a connection
 - Automatic scale integration for reading scale tickets and tracking heavy commodity/cattle trucks
 - API Documentation and access so agents can automatically retrieve information.
+
+## Production landing deployment status
+
+Status of the [production landing container plan](plan/2026-12-08/landing-container-production-plan.md) as of 2026-12-18. Target architecture: Cloudflare Tunnel → Caddy → static landing site (`site/`) and the app container, with PostgreSQL kept private. Domains: `example.com` (landing), `www.example.com` (redirects to the canonical landing domain), `app.example.com` (authenticated app).
+
+### Accomplished
+
+- Production Compose configuration (`docker-compose.prod.yml`) and `.env.example` merged into `main`.
+- Caddyfile serves the static landing site, redirects `www` to the canonical domain, reverse-proxies the app hostname, uses an HTTP-only origin (`auto_https off`) because Cloudflare terminates TLS, and sets security headers on the landing site.
+- The app is not publicly exposed: no published app port and least-privilege Compose networks (the database is isolated from Caddy and cloudflared).
+- Landing contact form: external JavaScript, server-side validation, field length limits, rate limiting plus honeypot, explicit response codes, and success shown only after backend confirmation; covered by automated API tests and CI (contact-form and Docker smoke workflows).
+- Placeholder marketing content replaced; CDN assets kept with SRI.
+- Local validation stack (Prompt 3.1) and staging validation configuration (Prompt 3.2) merged into the integration branch `prompt/3.1-local-validation`, along with the e2e app-ready race fixes (PRs #50, #51).
+- Prompt 3.3 (Cloudflare Tunnel validation) audited locally; a VPS runbook (`TUNNEL-VALIDATION-RUNBOOK.md`) is prepared for the live validation.
+
+### Still todo
+
+- Live staging/production tunnel validation on the VPS (Prompt 3.3 acceptance tests), especially original-client IP propagation: Caddy currently sets `X-Forwarded-For {remote}`, which behind the tunnel is cloudflared's address rather than the visitor's. If the live test fails, the fix is to propagate `CF-Connecting-IP` into `X-Forwarded-For` at Caddy.
+- Decide whether production Caddy should keep publishing `80/443` on the host (it currently allows bypassing Cloudflare) — required before cutover.
+- Production cutover (Prompt 3.4): backups, inventory (image digests, volumes, networks, DNS, tunnel routes), rollback drill, DNS/Tunnel cutover, monitoring, and documentation updates.
+- Merge the integration branch back into `main` (it carries the 3.1/3.2 work and e2e fixes, and is one commit behind main).
+- Minor cleanups: add `X-Forwarded-For`/`X-Real-IP` headers to the landing `/api/contact` proxy block; fix the `.env.production` reference in Prompt 3.3; stale `cattle.example.com` references in `docs/deployment.md`.
+- Uncommitted local experiments in `site/index.html` and `site/landing.js` (a local-only `lvh.me` demo URL and an undefined `setupDemoButton()` call) must be reverted or finished before any deploy.
 
 ## Quick start
 
@@ -76,6 +100,7 @@ How it fits together:
 - [Architecture and data](docs/architecture-and-data.md)
 - [API reference](docs/api.md)
 - [Deployment](docs/deployment.md)
+- [Production landing container plan](plan/2026-12-08/landing-container-production-plan.md)
 - [Known issues](docs/known-issues.md)
 - [Testing checklist](docs/testing-checklist.md)
 
