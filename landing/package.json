@@ -1,0 +1,19 @@
+{
+  "name": "cattletrackers-landing",
+  "version": "1.0.0",
+  "description": "Dedicated Express landing service (Prompt 4.1): marketing site, health endpoint, canonical www redirect, and a fixed-destination POST /api/contact bridge to the main app",
+  "license": "ISC",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "helmet": "^8.1.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
+  }
+}
