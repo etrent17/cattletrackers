@@ -79,7 +79,6 @@
         <ul class="navbar-nav ms-auto">
           <li class="nav-item"><a class="nav-link" href="#features">Features</a></li>
           <li class="nav-item"><a class="nav-link" href="#benefits">Benefits</a></li>
-          <li class="nav-item"><a class="nav-link" href="#testimonials">Testimonials</a></li>
           <li class="nav-item"><a class="nav-link" href="#contact">Contact</a></li>
           <li class="nav-item ms-2">
             <a class="btn btn-outline-light btn-sm" href="https://app.example.com/login.html">Sign In</a>
@@ -126,19 +125,30 @@
     <div class="container">
       <div class="row text-center">
         <div class="col-md-4 mb-4 mb-md-0">
-          <div class="stat-number">5,000+</div>
+          <div class="stat-number" id="stat-farms">—</div>
           <p class="text-muted fw-bold">Active Farms</p>
         </div>
         <div class="col-md-4 mb-4 mb-md-0">
-          <div class="stat-number">100K+</div>
+          <div class="stat-number" id="stat-cattle">—</div>
           <p class="text-muted fw-bold">Cattle Tracked</p>
         </div>
         <div class="col-md-4">
-          <div class="stat-number">99.9%</div>
+          <div class="stat-number" id="stat-uptime">—</div>
           <p class="text-muted fw-bold">Uptime Reliability</p>
         </div>
       </div>
     </div>
+    <script>
+      fetch('/api/public/stats').then(r => r.json()).then(d => {
+        document.getElementById('stat-farms').textContent = d.farms.toLocaleString() + '+';
+        document.getElementById('stat-cattle').textContent = d.cattle.toLocaleString() + '+';
+        if (d.uptime) document.getElementById('stat-uptime').textContent = d.uptime + '%';
+      }).catch(() => {
+        document.getElementById('stat-farms').textContent = '—';
+        document.getElementById('stat-cattle').textContent = '—';
+        document.getElementById('stat-uptime').textContent = '—';
+      });
+    </script>
   </section>
 
   <!-- Features Section -->
@@ -252,50 +262,7 @@
     </div>
   </section>
 
-  <!-- Testimonials Section -->
-  <section id="testimonials" class="py-5">
-    <div class="container">
-      <div class="text-center mb-5">
-        <h2 class="fw-bold display-5">What Farmers Say</h2>
-        <p class="lead text-muted">Trusted by cattle producers across the country</p>
-      </div>
-      <div class="row g-4">
-        <div class="col-md-6 col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-              <div class="mb-3 text-warning">
-                <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
-              </div>
-              <p class="card-text italic">"Cattle Trackers has transformed how we manage our 500-head herd. The calving alerts alone have saved us countless hours."</p>
-              <footer class="blockquote-footer mt-3">Sarah M., <cite title="Source Title">Dairy Farm Owner</cite></footer>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-6 col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-              <div class="mb-3 text-warning">
-                <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
-              </div>
-              <p class="card-text italic">"The offline capability is a game-changer. We work in remote areas and never miss a record."</p>
-              <footer class="blockquote-footer mt-3">Mike R., <cite title="Source Title">Ranch Manager</cite></footer>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-6 col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-              <div class="mb-3 text-warning">
-                <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star-half-alt"></i>
-              </div>
-              <p class="card-text italic">"Best investment we've made for our operation. The breeding tracking has improved our calving rates significantly."</p>
-              <footer class="blockquote-footer mt-3">Jennifer L., <cite title="Source Title">Family Farm</cite></footer>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+
 
   <!-- Contact Section -->
   <section id="contact" class="py-5 bg-dark text-white">
@@ -371,8 +338,8 @@
           </div>
 
           <div class="text-center mt-5">
-            <p class="mb-2"><i class="fas fa-phone me-2"></i>Call us: (555) 123-4567</p>
-            <p class="mb-0"><i class="fas fa-envelope me-2"></i>Email: sales@cattletrackers.com</p>
+            <p class="mb-2"><i class="fas fa-phone me-2"></i>Call us: <a href="tel:+1-555-867-5309" class="text-white">+1-555-867-5309</a></p>
+            <p class="mb-0"><i class="fas fa-envelope me-2"></i>Email: <a href="mailto:support@cattletrackers.com" class="text-white">support@cattletrackers.com</a></p>
           </div>
         </div>
       </div>
@@ -384,18 +351,21 @@
     <div class="container">
       <div class="row">
         <div class="col-md-6">
-          <p class="mb-0">&copy; 2024 Cattle Trackers. All rights reserved.</p>
+          <p class="mb-0">&copy; <span id="copyright-year">2024</span> Cattle Trackers. All rights reserved.</p>
         </div>
         <div class="col-md-6 text-md-end">
-          <a href="#" class="text-white me-3"><i class="fab fa-facebook fa-lg"></i></a>
-          <a href="#" class="text-white me-3"><i class="fab fa-twitter fa-lg"></i></a>
-          <a href="#" class="text-white"><i class="fab fa-linkedin fa-lg"></i></a>
+          <a href="https://facebook.com/cattletrackers" class="text-white me-3" target="_blank" rel="noopener"><i class="fab fa-facebook fa-lg"></i></a>
+          <a href="https://twitter.com/cattletrackers" class="text-white me-3" target="_blank" rel="noopener"><i class="fab fa-twitter fa-lg"></i></a>
+          <a href="https://linkedin.com/company/cattletrackers" class="text-white" target="_blank" rel="noopener"><i class="fab fa-linkedin fa-lg"></i></a>
         </div>
       </div>
     </div>
   </footer>
 
   <script type="module" src="landing.js"></script>
+<script>
+  document.getElementById('copyright-year').textContent = new Date().getFullYear();
+</script>
 </body>
 </html>
 ```
