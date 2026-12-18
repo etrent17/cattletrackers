@@ -76,6 +76,10 @@ async function boot() {
   try {
     controller = new CattleController({ sync });
     await controller.init();
+    // The app shell (nav links, dashboard) is visible in the static HTML, so its presence does
+    // not mean the app is usable. This marker is set once the navigation handlers are attached,
+    // so browser tests can wait for it before clicking nav links.
+    document.body.dataset.appReady = "true";
     new SyncController({
       sync,
       cattleService: controller.cattleService,

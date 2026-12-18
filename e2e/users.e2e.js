@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { app, pool, request, createUser, prepareDatabase, resetDatabase, PASSWORD } = require('../test/helpers/api');
+const { waitForAppReady } = require('./helpers/browser');
 
 const ADMIN = 'boss@example.com';
 // Quotes and an ampersand are valid in an email address and must display literally.
@@ -79,6 +80,7 @@ describe('user management screen', () => {
     await page.click('#submit-btn');
     await page.waitForURL(`${baseUrl}/`);
     await page.locator('#view-dashboard').waitFor({ state: 'visible' });
+    await waitForAppReady(page); // nav handlers are attached only after the app has booted
   }
 
   async function signOut() {

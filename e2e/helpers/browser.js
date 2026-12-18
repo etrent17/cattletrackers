@@ -34,6 +34,13 @@ async function serveCdnLocally(context) {
   });
 }
 
+// Resolves once the app has finished booting and its navigation handlers are attached. The
+// dashboard is visible in the static HTML, so waiting for it is not enough before clicking nav
+// links; the marker is set in src/app.js after CattleController.init() completes.
+async function waitForAppReady(page) {
+  await page.waitForFunction(() => document.body.dataset.appReady === 'true');
+}
+
 function useBrowser({ serviceWorkers = 'block' } = {}) {
   const session = { page: null, context: null, baseUrl: '', pageErrors: [], dialogs: [], pool };
   let server;
@@ -91,6 +98,7 @@ function useBrowser({ serviceWorkers = 'block' } = {}) {
     if (!res.ok()) throw new Error(`Sign in failed (${res.status()})`);
     await page.goto(session.baseUrl);
     await page.locator('#view-dashboard').waitFor({ state: 'visible' });
+    await waitForAppReady(page);
   };
 
   session.showView = (name) => session.page.locator(`[data-view="${name}"]`).click();
@@ -98,4 +106,4 @@ function useBrowser({ serviceWorkers = 'block' } = {}) {
   return session;
 }
 
-module.exports = { useBrowser };
+module.exports = { useBrowser, waitForAppReady };
