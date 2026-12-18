@@ -105,7 +105,7 @@ contactForm.addEventListener('submit', async (e) => {
     interests: [...formData.getAll('interest')],
     message: formData.get('message') || '',
     // Honeypot
-    website: formData.get('website')
+    website: formData.get('website') || ''
   };
 
   // Add timeout (10 seconds)

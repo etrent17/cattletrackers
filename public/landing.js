@@ -87,9 +87,6 @@ const contactForm = $('contactForm');
 contactForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   
-  // Remove existing invalid classes
-  contactForm.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
-  
   const submitBtn = contactForm.querySelector('button[type="submit"]');
   const originalBtnText = submitBtn.innerHTML;
   submitBtn.disabled = true;
@@ -105,70 +102,30 @@ contactForm.addEventListener('submit', async (e) => {
     interests: [...formData.getAll('interest')],
     message: formData.get('message') || '',
     // Honeypot
-    website: formData.get('website')
+    website: formData.get('website') || ''
   };
-
-  // Add timeout (10 seconds)
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 10000);
   
   try {
     const res = await fetch('/api/contact', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-      signal: controller.signal,
+      body: JSON.stringify(data)
     });
     
-    clearTimeout(timeoutId);
-    
-    let result;
-    try {
-      result = await res.json();
-    } catch {
-      result = { success: false, error: 'Invalid server response', code: 'INVALID_RESPONSE' };
-    }
+    const result = await res.json();
     
     if (res.ok && result.success) {
       // Show success message
       showAlert('success', result.message);
       contactForm.reset();
     } else {
-      // Handle specific error codes
-      let message = result.error || 'Submission failed. Please try again.';
-      if (result.code === 'RATE_LIMITED') {
-        message = `Too many requests. Please wait ${Math.ceil((result.retryAfter || 3600) / 60)} minutes.`;
-      } else if (result.code === 'VALIDATION_ERROR' && result.field) {
-        // Highlight specific field
-        let fieldEl;
-        if (result.field === 'farmSize') {
-          fieldEl = contactForm.querySelector('[name="farm-size"]');
-        } else if (result.field === 'name') {
-          fieldEl = contactForm.querySelector('[name="name"]');
-        } else if (result.field === 'email') {
-          fieldEl = contactForm.querySelector('[name="email"]');
-        } else if (result.field === 'phone') {
-          fieldEl = contactForm.querySelector('[name="phone"]');
-        } else if (result.field === 'message') {
-          fieldEl = contactForm.querySelector('[name="message"]');
-        }
-        
-        if (fieldEl) {
-          fieldEl.classList.add('is-invalid');
-          fieldEl.focus();
-        }
-      }
-      showAlert('danger', message);
+      // Show validation/error message
+      showAlert('danger', result.error || 'Submission failed. Please try again.');
     }
   } catch (err) {
-    clearTimeout(timeoutId);
-    if (err.name === 'AbortError') {
-      showAlert('danger', 'Request timed out. Please try again.');
-    } else {
-      console.error('Contact submission error:', err);
-      showAlert('danger', 'Network error. Please check your connection and try again.');
-    }
+    console.error('Contact submission error:', err);
+    showAlert('danger', 'Network error. Please check your connection and try again.');
   } finally {
     submitBtn.disabled = false;
     submitBtn.innerHTML = originalBtnText;
@@ -183,7 +140,13 @@ function showAlert(type, message) {
   const alert = document.createElement('div');
   alert.className = `alert alert-${type} alert-dismissible fade show mt-3`;
   alert.role = 'alert';
-  alert.innerHTML = `${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+  alert.textContent = message;
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'btn-close';
+  closeButton.setAttribute('aria-label', 'Close');
+  closeButton.addEventListener('click', () => alert.remove());
+  alert.append(closeButton);
   contactForm.prepend(alert);
 }
 
