@@ -1,0 +1,65 @@
+# Staging compose override (Prompt 4.2): a production-like stack behind a
+# SEPARATE Cloudflare Tunnel route, so staging can be validated before
+# production DNS/routes change. No Caddy: the tunnel routes the staging
+# landing/www hostnames to the landing service and the staging app hostname to
+# the app directly.
+#
+# Usage:
+#   Create an untracked .env for staging (see .env.example) that sets
+#   STAGING_CLOUDFLARE_TUNNEL_TOKEN plus the staging LANDING_DOMAIN,
+#   LANDING_WWW_DOMAIN, APP_DOMAIN and APP_BASE_URL, then:
+#   docker compose --env-file .env.staging \
+#     -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+#
+# Cloudflare Tunnel routing (Cloudflare Zero Trust dashboard, staging tunnel):
+#   <staging landing domain>, <staging www domain>  -> http://landing:8080
+#   <staging app domain>                            -> http://app:3000
+# No host ports are published for app, landing, or db in this profile.
+#
+# Networks (app-db, landing-app, landing-tunnel, app-tunnel) are declared in
+# docker-compose.yml; this override only adds cloudflared and clears host ports.
+
+services:
+  app:
+    # No host port in the staging tunnel profile.
+    ports: !reset []
+    environment:
+      APP_BIND: "127.0.0.1"
+      # Production-like security for staging validation. HSTS max-age is kept
+      # short so a bad policy can expire quickly while testing.
+      COOKIE_SECURE: "true"
+      HSTS: "true"
+      HSTS_MAX_AGE: "300"
+      # Demo login enabled for validation.
+      DEMO_MODE: "true"
+
+  landing:
+    # No host port in the staging tunnel profile.
+    ports: !reset []
+    depends_on:
+      app:
+        condition: service_healthy
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    # Staging uses its own tunnel token, separate from production.
+    command: tunnel --no-autoupdate run --token ${STAGING_CLOUDFLARE_TUNNEL_TOKEN} --metrics :8080
+    # cloudflared reaches landing and app over their tunnel networks only.
+    # It is NOT on app-db, so it cannot reach PostgreSQL.
+    networks:
+      - landing-tunnel
+      - app-tunnel
+    depends_on:
+      landing:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    environment:
+      CLOUDFLARE_TUNNEL_TOKEN: ${STAGING_CLOUDFLARE_TUNNEL_TOKEN}
+    healthcheck:
+      test: ["CMD-SHELL", "cloudflared tunnel info || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped

@@ -1,6 +1,25 @@
-# Cattle Trackers stack: the app plus PostgreSQL 16.
+# Cattle Trackers stack: the app, the dedicated landing service, and PostgreSQL 16.
 # ${VARS} are read from .env (created once by install.sh). This file is part of
 # the repository; install.sh never rewrites it, so local edits are kept.
+#
+# Least-privilege networks (Prompt 4.2):
+#   app-db         app <-> db only. The database is reachable ONLY by the app.
+#   landing-app    landing <-> app, used by the POST /api/contact bridge.
+#   landing-tunnel landing <-> cloudflared (staging/production tunnel profiles).
+#   app-tunnel     app <-> cloudflared (staging/production tunnel profiles).
+# Neither landing nor cloudflared joins app-db, so neither can reach PostgreSQL.
+#
+# The landing service (landing/) is a separate Express image that serves the
+# marketing site, /health, the canonical www redirect, and a fixed-destination
+# POST /api/contact bridge into the app. It receives NO database, SMTP, or
+# session credentials. See landing/README.md.
+
+networks:
+  app-db:
+  landing-app:
+  landing-tunnel:
+  app-tunnel:
+
 services:
   app:
     build: .
@@ -17,6 +36,11 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       HSTS: ${HSTS:-false}
       HSTS_MAX_AGE: ${HSTS_MAX_AGE:-31536000}
+      # Contact-form origin allowlist (routes/contact.js). The landing service
+      # forwards POST /api/contact preserving the browser Origin, so the app
+      # must know the landing hostname(s) to accept them.
+      LANDING_DOMAIN: ${LANDING_DOMAIN:-localhost}
+      LANDING_WWW_DOMAIN: ${LANDING_WWW_DOMAIN:-www.lvh.me}
       CONTACT_EMAIL_FROM: ${CONTACT_EMAIL_FROM}
       CONTACT_EMAIL_TO: ${CONTACT_EMAIL_TO}
       CONTACT_SMTP_HOST: ${CONTACT_SMTP_HOST}
@@ -34,6 +58,10 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    networks:
+      - app-db
+      - landing-app
+      - app-tunnel
     restart: unless-stopped
 
   db:
@@ -50,6 +78,43 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+    networks:
+      - app-db
+    restart: unless-stopped
+
+  landing:
+    # Isolated build context (landing/ only); see landing/Dockerfile.
+    build:
+      context: ./landing
+    environment:
+      PORT: 8080
+      # Canonical landing hostname and the www host that redirects to it.
+      LANDING_DOMAIN: ${LANDING_DOMAIN:-localhost}
+      LANDING_WWW_DOMAIN: ${LANDING_WWW_DOMAIN:-www.lvh.me}
+      # Public origin of the app, used only to build the marketing-page CTA
+      # links. Set this to the app's public URL (e.g. https://app.example.com).
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3036}
+      # The contact bridge target is the app's INTERNAL address over the
+      # private landing-app network, not the public APP_BASE_URL.
+      CONTACT_BRIDGE_TARGET: ${CONTACT_BRIDGE_TARGET:-http://app:3000/api/contact}
+    ports:
+      # Local access only (loopback). REMOVED in the staging/production
+      # tunnel profiles, where landing is reachable only via the tunnel.
+      - "127.0.0.1:${LANDING_PORT:-3001}:8080"
+    depends_on:
+      app:
+        condition: service_started
+    healthcheck:
+      # /health is registered before the host allowlist, so it answers even
+      # when probed by IP. It touches no database.
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - landing-app
+      - landing-tunnel
     restart: unless-stopped
 
 volumes:

@@ -1,24 +1,22 @@
-# Production compose override: adds Caddy ingress + Cloudflare Tunnel,
-# removes host-port publishing for the app, and enforces least-privilege
-# network topology.
+# Production compose override (Prompt 4.2): adds the dedicated landing service
+# and the Cloudflare Tunnel, removes host-port publishing for the app and the
+# landing service, and enforces the least-privilege network topology.
+#
+# Caddy is NO LONGER part of the active deployment. The Cloudflare Tunnel
+# routes the landing/www hostnames to the landing service and the app hostname
+# to the app directly.
 #
 # Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-
-networks:
-  caddy-app:
-    name: caddy-app
-    driver: bridge
-  app-db:
-    name: app-db
-    driver: bridge
-  caddy-cloudflared:
-    name: caddy-cloudflared
-    driver: bridge
-
-volumes:
-  pgdata:
-  caddy_data:
-  caddy_config:
+#
+# Cloudflare Tunnel routing is configured in the Cloudflare Zero Trust
+# dashboard, NOT in this file:
+#   <LANDING_DOMAIN>, <LANDING_WWW_DOMAIN>  -> http://landing:8080
+#   <APP_DOMAIN>                            -> http://app:3000
+# There is no tunnel route for the database, and no origin-side HTTP->HTTPS
+# redirect (Cloudflare terminates public TLS at the edge).
+#
+# Networks (app-db, landing-app, landing-tunnel, app-tunnel) are declared in
+# docker-compose.yml; this override only adds cloudflared and clears host ports.
 
 services:
   app:
@@ -27,49 +25,35 @@ services:
     # empty `ports: []` would NOT remove the mapping from docker-compose.yml
     # (sequence merges append), so !reset is the only way to clear it.
     ports: !reset []
-    networks:
-      - caddy-app
-      - app-db
     environment:
       # Host-port publication is disabled in Compose mode, but this is kept
       # explicit so the value is unambiguous if a Compose file is reused outside
       # the prod override. It does NOT affect the internal listen address.
       APP_BIND: "127.0.0.1"
 
-  db:
-    networks:
-      - app-db
-
-  caddy:
-    image: caddy:2-alpine
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./site:/usr/share/caddy:ro
-      - caddy_data:/data
-      - caddy_config:/config
+  landing:
+    # Remove the local loopback port; the landing service is reachable only
+    # through the Cloudflare Tunnel (landing:8080 on the private network).
+    ports: !reset []
     depends_on:
-      - app
-    networks:
-      - caddy-app
-      - caddy-cloudflared
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost/health || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-    restart: unless-stopped
+      app:
+        condition: service_healthy
 
   cloudflared:
     image: cloudflare/cloudflared:latest
+    # The metrics endpoint binds inside the cloudflared container only; it is
+    # not published to the host and is unrelated to the landing service's port.
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN} --metrics :8080
+    # cloudflared reaches landing and app over their tunnel networks only.
+    # It is NOT on app-db, so it cannot reach PostgreSQL.
     networks:
-      - caddy-cloudflared
+      - landing-tunnel
+      - app-tunnel
     depends_on:
-      - caddy
+      landing:
+        condition: service_healthy
+      app:
+        condition: service_healthy
     environment:
       CLOUDFLARE_TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
     healthcheck:
