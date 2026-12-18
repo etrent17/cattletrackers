@@ -1,0 +1,95 @@
+# Cattle Trackers - Staging Caddy Configuration (Prompt 3.2)
+# Mirrors the production Caddyfile, but for the temporary staging hostnames
+# routed through a separate Cloudflare Tunnel:
+# - Cloudflare terminates public TLS (HTTPS at the edge).
+# - Tunnel origin is HTTP to Caddy on the private network (http://caddy:80).
+#
+# Security headers match the production policy (Prompt 2.11):
+# - No HTTPS redirect here: Cloudflare terminates TLS, origin is HTTP.
+# - HSTS is enabled by the app (HSTS=true, HSTS_MAX_AGE=300 in .env.staging),
+#   deliberately short so a bad policy expires quickly while testing.
+# - CSP allows the CDN domains used by the app (Prompt 2.12 decision),
+#   matching the Helmet config in app.js.
+# - Site addresses use an explicit http:// scheme: with auto_https off, bare
+#   hostnames bind to :443, but the tunnel origin and the container
+#   healthcheck expect plain HTTP on :80.
+
+# Global options
+{
+    # Disable automatic HTTPS since Cloudflare handles it
+    auto_https off
+
+    # Admin API for local debugging (optional)
+    admin :2019
+}
+
+# Staging landing site - staging.example.com
+http://staging.example.com {
+    root * /usr/share/caddy
+    encode gzip zstd
+
+    # Security headers for static responses (same policy as production).
+    # CSP: no unsafe-inline for scripts (landing.js is an external module);
+    # unsafe-inline for styles is required for the inline <style> blocks
+    # until they move to external CSS.
+    # Scoped to non-API paths: /api/contact is proxied and gets its headers
+    # from header_down in the reverse_proxy below (avoids duplicates).
+    @static not path /api/*
+    header @static {
+        Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data: https://tile.openstreetmap.org https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        X-Content-Type-Options "nosniff"
+        Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+        X-Frame-Options "DENY"
+    }
+
+    # Serve static files
+    file_server {
+        browse off
+    }
+
+    # Proxy /api/contact to app container (same contract as production).
+    # header_down replaces the app's own Helmet headers so clients see
+    # exactly one copy of each security header with the values below.
+    handle /api/contact {
+        reverse_proxy app:3000 {
+            header_down Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data: https://tile.openstreetmap.org https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+            header_down Referrer-Policy "strict-origin-when-cross-origin"
+            header_down X-Content-Type-Options "nosniff"
+            header_down Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+            header_down X-Frame-Options "DENY"
+        }
+    }
+
+    # Health check endpoint for Caddy itself
+    respond /health "OK" 200
+}
+
+# www redirect - minimal headers only
+http://www.staging.example.com {
+    header {
+        X-Content-Type-Options "nosniff"
+    }
+    redir https://staging.example.com{uri} permanent
+}
+
+# App hostname - app-staging.example.com
+http://app-staging.example.com {
+    # Forward to app container via private network.
+    # The app sets its own security headers via Helmet (app.js); header_down
+    # replaces them with the Prompt 2.11 policy so clients see exactly one
+    # copy of each header. The CSP mirrors the Helmet config in app.js.
+    reverse_proxy app:3000 {
+        # Preserve host header for app routing
+        header_up Host {host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-For {remote}
+        header_up X-Real-IP {remote}
+
+        header_down Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data: https://tile.openstreetmap.org https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+        header_down Referrer-Policy "strict-origin-when-cross-origin"
+        header_down X-Content-Type-Options "nosniff"
+        header_down Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+        header_down X-Frame-Options "DENY"
+    }
+}
