@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { app, pool, prepareDatabase, resetDatabase } = require('../test/helpers/api');
+const { waitForAppReady } = require('./helpers/browser');
 
 const ADMIN = { email: 'smoke@example.com', password: 'smoke-test-password' };
 const COW = { tag: 'SMOKE-1', name: 'Smoke Test Hereford' };
@@ -75,6 +76,7 @@ describe('browser smoke test', () => {
     await page.click('#submit-btn');
     await page.waitForURL(`${baseUrl}/`);
     await page.locator('#view-dashboard').waitFor({ state: 'visible' });
+    await waitForAppReady(page); // nav handlers are attached after the app has booted
   });
 
   test('sign out returns to the login page', async () => {
@@ -130,6 +132,7 @@ describe('browser smoke test', () => {
     assert.equal(await page.locator('#view-dashboard').isVisible(), false);
 
     await page.reload();
+    await waitForAppReady(page); // the reloaded page needs its nav handlers again
     await page.locator('#recent-body tr', { hasText: COW.tag }).waitFor();
     const { rows } = await pool.query('SELECT tag_number, name_breed, weight FROM cattle');
     assert.deepEqual(rows, [{ tag_number: COW.tag, name_breed: COW.name, weight: '1150.00' }]);

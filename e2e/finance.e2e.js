@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { app, pool, prepareDatabase, resetDatabase, createUser, PASSWORD } = require('../test/helpers/api');
+const { waitForAppReady } = require('./helpers/browser');
 
 const EMAIL = 'finance@example.com';
 const BOOTSTRAP_DIST = path.join(__dirname, '..', 'node_modules', 'bootstrap', 'dist');
@@ -91,6 +92,7 @@ describe('financial records in the browser', () => {
     await page.click('#submit-btn');
     await page.waitForURL(`${baseUrl}/`);
     await page.locator('#recent-body tr', { hasText: 'FIN-1' }).waitFor();
+    await waitForAppReady(page); // nav handlers are attached after the app has booted
 
     await showView('finance');
     await page.locator('#fin-empty').waitFor();
