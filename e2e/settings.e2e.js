@@ -4,6 +4,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { pool, prepareDatabase, resetDatabase, createUser } = require('../test/helpers/api');
 const { startServer, stopServer, newContext, launchBrowser } = require('./helpers');
+const { waitForAppReady } = require('./helpers/browser');
 
 const ADMIN = { email: 'settings@example.com', password: 'first-password-1' };
 const NEW_PASSWORD = 'second-password-2';
@@ -40,6 +41,7 @@ describe('settings screen', () => {
     await p.click('#submit-btn');
   };
   const openSettings = async (p) => {
+    await waitForAppReady(p); // nav handlers are attached after the app has booted
     await p.locator('[data-view="settings"]').click();
     await p.locator('#view-secondary').waitFor({ state: 'visible' });
     await p.locator('#settings-email').waitFor();
@@ -99,6 +101,7 @@ describe('settings screen', () => {
     // This page is still signed in
     await page.reload();
     await page.locator('#view-dashboard').waitFor({ state: 'visible' });
+    await waitForAppReady(page); // the reloaded page needs its handlers again
     assert.equal(new URL(page.url()).pathname, '/');
 
     // The other browser's session is gone on its next request. Since unauthenticated `/`
