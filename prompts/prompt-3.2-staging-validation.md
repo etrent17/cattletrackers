@@ -1,3 +1,5 @@
+> **DEPRECATED — DO NOT EXECUTE.** Phase 4 (prompts/4.x) supersedes this Caddy-based procedure with a dedicated Express landing image and the existing Node/Express app. These 3.x instructions are retained for historical reference only.
+
 # Prompt 3.2: Staging Validation
 
 ## Task

@@ -1,78 +1,68 @@
-# Agent Prompts for Landing Container Production Deployment
+# Agent Prompts for Cattle Trackers Deployment
 
-This directory contains fine-grained prompts for AI agents to execute the production landing container deployment plan sequentially. Each prompt corresponds to one numbered task from the plan.
+This directory contains sequenced prompts for deployment work. Phase 4 is the active plan for replacing the Caddy landing origin with a dedicated Express landing image alongside the existing Node/Express app.
 
 ## Execution Rules
 
-1. **One branch per task**: Create a new branch from `main` for each prompt (e.g., `prompt/1.5-production-compose-config`)
-2. **Dependencies must be satisfied**: Check the `depends_on` field in each prompt before starting
-3. **Verification required**: Each prompt includes verification steps that must pass before marking complete
-4. **PR required**: Open a pull request for each completed task; merge only after review
-5. **Sequential execution**: Tasks within each part must be done in order; Parts 1→2→3
+1. Complete Phase 4 prompts in order. Each prompt lists its dependencies and verification.
+2. Keep each agent context below 64k tokens. Provide the assigned prompt and only relevant files or predecessor results. Use rg and focused reads; do not load the entire repository.
+3. Run the verification specified by the prompt and report commands, results, and checks not run.
+4. Follow the repository's current branch and PR policy. Use main as the target branch.
+5. Do not publish or change production routes, delete deployment resources, or modify production data unless the assigned prompt and explicit owner approval authorize it.
+6. Do not include secrets, session cookies, contact bodies, or full .env contents in logs or PRs.
 
 ## Task Index
 
-### Part 1: Deployment Architecture (7 tasks)
-- [ ] **Prompt 1.5** - Production Compose Configuration (`prompt-1.5-production-compose.md`)
-- [ ] **Prompt 1.6** - Caddy Configuration (`prompt-1.6-caddy-config.md`)
-- [ ] **Prompt 1.7** - Private App Exposure (`prompt-1.7-private-app-exposure.md`)
-- [ ] **Prompt 1.8** - Health Checks (`prompt-1.8-health-checks.md`)
-- [ ] **Prompt 1.9** - Persistent Storage (`prompt-1.9-persistent-storage.md`)
-- [ ] **Prompt 1.10** - Environment Variables Documentation (`prompt-1.10-env-vars.md`)
-- [ ] **Prompt 1.11** - Network Isolation (`prompt-1.11-network-isolation.md`)
+### Phase 1: Deployment Architecture
+- Prompt 1.5 - Production Compose Configuration
+- Prompt 1.6 - Caddy Configuration
+- Prompt 1.7 - Private App Exposure
+- Prompt 1.8 - Health Checks
+- Prompt 1.9 - Persistent Storage
+- Prompt 1.10 - Environment Variables Documentation
+- Prompt 1.11 - Network Isolation
 
-### Part 2: Landing Page Functionality & Security (13 tasks)
-- [ ] **Prompt 2.1** - Externalize Landing JavaScript (`prompt-2.1-externalize-js.md`) *[Already done - landing.js exists]*
-- [ ] **Prompt 2.2** - Contact Form POST /api/contact (`prompt-2.2-contact-form-api.md`)
-- [ ] **Prompt 2.3** - Contact Submission Destination (`prompt-2.3-contact-destination.md`)
-- [ ] **Prompt 2.4** - Server-Side Field Validation (`prompt-2.4-field-validation.md`)
-- [ ] **Prompt 2.5** - Field Length Limits (`prompt-2.5-field-length-limits.md`)
-- [ ] **Prompt 2.6** - Abuse Protection (`prompt-2.6-abuse-protection.md`)
-- [ ] **Prompt 2.7** - Explicit Response Codes (`prompt-2.7-response-codes.md`)
-- [ ] **Prompt 2.8** - Backend-Confirmed Success (`prompt-2.8-backend-confirmed-success.md`)
-- [ ] **Prompt 2.9** - Verify Production Links (`prompt-2.9-verify-links.md`)
-- [ ] **Prompt 2.10** - Replace Placeholder Content (`prompt-2.10-placeholder-content.md`)
-- [ ] **Prompt 2.11** - Caddy Security Headers (`prompt-2.11-caddy-security-headers.md`)
-- [ ] **Prompt 2.12** - CDN vs Local Assets (`prompt-2.12-cdn-vs-local.md`)
-- [ ] **Prompt 2.13** - Automated Contact Form Tests (`prompt-2.13-contact-tests.md`)
+### Phase 2: Landing Page Functionality and Security
+- Prompts 2.1-2.10 - Landing functionality and content
+- Prompt 2.11 - Caddy Security Headers (historical; Phase 4 moves landing headers into Express)
+- Prompts 2.12-2.13 - Asset policy and contact tests
 
-### Part 3: Validation, Deploy, Cutover
-- [ ] **Prompt 3.1** - Local Validation (`prompt-3.1-local-validation.md`)
-- [ ] **Prompt 3.2** - Staging Validation (`prompt-3.2-staging-validation.md`)
-- [ ] **Prompt 3.3** - Cloudflare Tunnel Validation (`prompt-3.3-tunnel-validation.md`)
-- [ ] **Prompt 3.4** - Production Cutover (`prompt-3.4-production-cutover.md`)
+### Phase 3: Deprecated
 
-## Branch Naming Convention
+Prompts 3.1-3.4 are retained as historical records only. Do not execute their Caddy-based instructions. Phase 4 supersedes them with the split Express landing service and Node/Express app.
 
-```
-prompt/<task-number>-<short-description>
-```
+- Prompt 3.1 - Deprecated local validation
+- Prompt 3.2 - Deprecated staging validation
+- Prompt 3.3 - Deprecated Cloudflare Tunnel validation
+- Prompt 3.4 - Deprecated production cutover
 
-Examples:
-- `prompt/1.5-production-compose-config`
-- `prompt/2.2-contact-form-api`
-- `prompt/3.1-local-validation`
+### Phase 4: Split Express Landing and App
 
-## Verification Commands Reference
+Complete in order:
 
-```bash
-# Validate Compose config
-docker compose -f docker-compose.yml -f docker-compose.prod.yml config
+1. Prompt 4.1 - Dedicated Express Landing Image and Contact Bridge (4.x/prompt-4.1-express-landing.md)
+2. Prompt 4.2 - Compose, Network Isolation, and Tunnel Routing (4.x/prompt-4.2-compose-tunnel.md)
+3. Prompt 4.3 - CI, Documentation, and Deployment Validation (4.x/prompt-4.3-validation-rollout.md)
 
-# Build and start
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+## Phase 4 Target Architecture
 
-# Check status
-docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
+- Cloudflare Tunnel routes the landing and www hostnames to the landing Express service.
+- Cloudflare Tunnel routes the app hostname directly to the existing Node/Express app.
+- The landing service serves only marketing content, health/redirect behavior, and the exact POST /api/contact bridge.
+- The main app remains the owner of contact validation and email delivery, authentication, application APIs, and app UI.
+- PostgreSQL is reachable only by the main app.
+- No Caddy origin remains in active Phase 4 Compose profiles.
+- Staging and production tunnel profiles publish no app, landing, or database host ports.
 
-# View logs
-docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail=100
+Phase 4 does not authorize production cutover. Prompt 4.3 prepares and verifies the rollout; live production route changes require explicit owner approval.
 
-# Health checks
-curl -f http://localhost:3000/api/health
-curl -f http://localhost:80/health
+## Verification Reference
 
-# Test endpoints
-curl -I http://localhost/
-curl -I http://localhost/login.html
-```
+Use the Compose files named by the assigned prompt.
+
+    docker compose -f <compose files> config --quiet
+    docker compose -f <compose files> up -d --build
+    docker compose -f <compose files> ps
+    docker compose -f <compose files> logs --tail=100 landing app db cloudflared
+
+Never print environment files or secrets in command output.
