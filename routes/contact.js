@@ -1,7 +1,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { body, validationResult } = require('express-validator');
-const { pool } = require('../db');
+const { validationResult } = require('express-validator');
+const { contactValidation } = require('../lib/contact-validation');
 const nodemailer = require('nodemailer');
 
 const router = express.Router();
@@ -42,58 +42,6 @@ function verifyOrigin(req, res, next) {
     code: 'INVALID_ORIGIN'
   });
 }
-
-// Validation rules
-const contactValidation = [
-  body('name')
-    .isString().trim()
-    .isLength({ min: 1, max: 100 })
-    .withMessage('Name is required (max 100 chars)')
-    .escape(), // Sanitize HTML entities
-  
-  body('email')
-    .isString().trim()
-    .isEmail().normalizeEmail()
-    .withMessage('Valid email is required'),
-  
-  body('phone')
-    .optional({ nullable: true })
-    .isString().trim()
-    .matches(/^[\d\s\-+()]{7,30}$/)
-    .withMessage('Invalid phone format (7-30 chars: digits, spaces, +, -, parentheses)')
-    .isLength({ max: 30 }),
-  
-  body('farmSize')
-    .optional({ nullable: true })
-    .isIn(['small', 'medium', 'large', 'very-large'])
-    .withMessage('Invalid farm size'),
-  
-  body('interests')
-    .optional({ nullable: true })
-    .isArray({ max: 4 })
-    .withMessage('Maximum 4 interests allowed'),
-  
-  body('interests.*')
-    .optional()
-    .isIn(['calving', 'breeding', 'health', 'reports'])
-    .withMessage('Invalid interest'),
-  
-  body('message')
-    .optional({ nullable: true })
-    .isString().trim()
-    .isLength({ max: 2000 })
-    .withMessage('Message max 2000 chars')
-    .escape(),
-  
-  // Honeypot - must be empty
-  body('website')
-    .optional()
-    .isString()
-    .custom((val) => {
-      if (val && val.length > 0) throw new Error('Spam detected');
-      return true;
-    }),
-];
 
 // Validation error handler
 function handleValidation(req, res, next) {
