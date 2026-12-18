@@ -138,4 +138,30 @@ function showAlert(type, message) {
   contactForm.prepend(alert);
 }
 
+// Public stats for the landing page (moved out of an inline script so the
+// Content-Security-Policy does not need 'unsafe-inline' for scripts).
+async function loadPublicStats() {
+  try {
+    const res = await fetch('/api/public/stats');
+    if (!res.ok) throw new Error(`Stats request failed (${res.status})`);
+    const d = await res.json();
+    $('stat-farms').textContent = d.farms.toLocaleString() + '+';
+    $('stat-cattle').textContent = d.cattle.toLocaleString() + '+';
+    if (d.uptime) $('stat-uptime').textContent = d.uptime + '%';
+  } catch (error) {
+    console.error('Public stats fetch failed:', error);
+    $('stat-farms').textContent = '—';
+    $('stat-cattle').textContent = '—';
+    $('stat-uptime').textContent = '—';
+  }
+}
+
+// Footer copyright year (moved out of an inline script for the same reason).
+function setCopyrightYear() {
+  const el = $('copyright-year');
+  if (el) el.textContent = new Date().getFullYear();
+}
+
 initLandingPage();
+loadPublicStats();
+setCopyrightYear();

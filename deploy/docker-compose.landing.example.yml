@@ -11,7 +11,7 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./site:/srv/site:ro
+      - ./site:/usr/share/caddy:ro
       - caddy_data:/data
     depends_on:
       - app
