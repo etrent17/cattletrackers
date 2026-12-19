@@ -2,7 +2,53 @@ const { Pool, types } = require('pg');
 
 types.setTypeParser(1082, (v) => v); // keep DATE columns as 'YYYY-MM-DD' strings
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+// Attempt to connect to PostgreSQL with retry logic
+let connectionAttempts = 0;
+const MAX_CONNECTION_ATTEMPTS = 10;
+const RETRY_DELAY_MS = 500;
+
+async function connectToDatabase() {
+  return new Promise((resolve, reject) => {
+    if (connectionAttempts >= MAX_CONNECTION_ATTEMPTS) {
+      return reject(new Error(`Failed to connect to PostgreSQL after ${MAX_CONNECTION_ATTEMPTS} attempts`));
+    }
+
+    connectionAttempts++;
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+
+    // Handle connection errors (e.g., PostgreSQL not ready yet, IPv6 localhost issue)
+    pool.on('error', (err) => {
+      console.error(`PostgreSQL connection error (attempt ${connectionAttempts}/${MAX_CONNECTION_ATTEMPTS}):`, err.message);
+      pool.end();
+    });
+
+    // Set a timeout for the connection attempt
+    const timeout = setTimeout(() => {
+      console.error(`PostgreSQL connection timed out (attempt ${connectionAttempts}/${MAX_CONNECTION_ATTEMPTS})`);
+      pool.end();
+    }, RETRY_DELAY_MS * MAX_CONNECTION_ATTEMPTS);
+
+    // Try to query the database (this will actually establish the connection)
+    pool.query('SELECT 1').then(() => {
+      clearTimeout(timeout);
+      console.log('PostgreSQL connection successful (attempt', connectionAttempts, ')');
+      resolve(pool);
+    }).catch((err) => {
+      clearTimeout(timeout);
+      pool.end();
+      // Wait a bit and retry
+      setTimeout(connectToDatabase, RETRY_DELAY_MS);
+    });
+  });
+}
+
+let pool;
+connectToDatabase()
+  .then((p) => { pool = p; })
+  .catch((err) => {
+    console.error('PostgreSQL connection failed:', err.message);
+    process.exit(1);
+  });
 // An idle client losing its connection (e.g. PostgreSQL restarting) emits 'error' on the pool;
 // without a listener that would crash the process. The pool replaces the client on the next query.
 pool.on('error', (err) => console.error('PostgreSQL idle client error:', err.message));
