@@ -27,8 +27,11 @@ const DEFAULT_PORT = 8080;
 const DEFAULT_BODY_LIMIT = '32kb';
 const DEFAULT_BRIDGE_TIMEOUT_MS = 30000;
 
-// Hostname shape: dot-separated labels of letters, digits and hyphens.
-const HOSTNAME_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i;
+// Hostname shape: one or more dot-separated labels of letters, digits and
+// hyphens. A single label (e.g. "localhost") is allowed so local and CI
+// setups can use it; the host allowlist below still only serves the
+// configured domains.
+const HOSTNAME_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i;
 
 function validateHostname(value, name) {
   if (typeof value !== 'string' || !HOSTNAME_RE.test(value)) {
@@ -150,7 +153,10 @@ function createApp(config = {}) {
   // host. Path and query are preserved via req.originalUrl.
   app.use((req, res, next) => {
     const host = hostWithoutPort(req.headers.host);
-    if (host === wwwDomain) {
+    // Only redirect when the www host differs from the canonical host. If both
+    // are configured to the same value (e.g. "localhost" in local/CI setups),
+    // redirecting would loop forever.
+    if (wwwDomain !== landingDomain && host === wwwDomain) {
       return res.redirect(301, `https://${landingDomain}${req.originalUrl}`);
     }
     if (host !== landingDomain) {
