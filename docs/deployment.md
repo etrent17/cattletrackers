@@ -25,7 +25,7 @@ The Docker build runs `npm ci`, which needs `package-lock.json` to match `packag
 
 ### Changing settings
 
-Edit `.env`, then run `docker compose up -d` (or `./install.sh`). Compose recreates the app container with the new values. For example, `DEMO_MODE=true` shows the \"Try the live demo\" button on the login page.
+Edit `.env`, then run `docker compose up -d` (or `./install.sh`). Compose recreates the app container with the new values. For example, `DEMO_MODE=true` shows the "Try the live demo" button on the login page.
 
 ## Pre-built image (GitHub Packages)
 
@@ -96,17 +96,17 @@ Outside Docker (`npm start`), the app also looks for a free port: if `PORT` (def
 | `APP_PORT` | No | `3036` | Host port (local dev only) |
 | `APP_BIND` | No | `0.0.0.0` | Host bind address (local dev only) |
 
-### Production Domains (for Caddyfile)
+### Cloudflare Tunnel (Production)
+| Variable | Required | Description |
+|---|---|---|
+| `CLOUDFLARE_TUNNEL_TOKEN` | Yes (prod) | Tunnel token from Cloudflare Zero Trust |
+
+### Production Domains (for Cloudflare Tunnel)
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `LANDING_DOMAIN` | Yes | `example.com` | Public landing domain |
 | `LANDING_WWW_DOMAIN` | Yes | `www.example.com` | WWW redirect domain |
 | `APP_DOMAIN` | Yes | `app.example.com` | Authenticated app domain |
-
-### Cloudflare Tunnel
-| Variable | Required | Description |
-|---|---|---|
-| `CLOUDFLARE_TUNNEL_TOKEN` | Yes (prod) | Tunnel token from Cloudflare Zero Trust |
 
 ### Backup Settings
 | Variable | Required | Default | Description |
@@ -116,65 +116,23 @@ Outside Docker (`npm start`), the app also looks for a free port: if `PORT` (def
 
 ## HTTPS
 
-The app speaks plain HTTP. Serve it over HTTPS by putting a reverse proxy in front. Caddy is the simplest choice: it gets and renews Let's Encrypt certificates on its own.
+The app and landing services speak plain HTTP. TLS is terminated at the Cloudflare edge.
 
-You need a domain name whose DNS points at the server, and ports 80 and 443 open to the internet.
+### Cloudflare Tunnel (recommended)
 
-### Important: Two Mutually Exclusive Production Paths
+Traffic is routed through a Cloudflare Tunnel. The tunnel connector (running in a container or on the host) connects to Cloudflare and exposes the services:
 
-There are **two separate deployment modes** for production - they are **MUTUALLY EXCLUSIVE** and must not be used simultaneously:
+1. **Landing/WWW:** Cloudflare Public Hostname `example.com` (and `www.example.com` via redirect) points to `http://landing:8080`.
+2. **App:** Cloudflare Public Hostname `app.example.com` points to `http://app:3000`.
 
-1. **Compose mode (recommended):** Caddy runs inside Compose alongside the app. The app port is **NOT** published to the host (`docker-compose.prod.yml` removes it). Network isolation via Compose networks (`caddy-app`, `app-db`) keeps the app accessible only through Caddy.
+The services are not reachable from the public internet except through the tunnel.
 
-2. **Host mode (alternative):** Caddy runs on the host outside Docker. The app port is published to localhost only (`APP_BIND=127.0.0.1`). The app is reachable only via Caddy on the same host.
+### Important: Security and Trust
 
-**Do not mix these modes.** If you use `docker-compose.prod.yml` (Compose mode), the app port is removed from the host entirely. If you use host-mode Caddy, set `APP_BIND=127.0.0.1` in `.env` and use the base `docker-compose.yml` only.
-
-### Caddy on the host
-
-1. [Install Caddy](https://caddyserver.com/docs/install).
-2. In `.env`, set `APP_BIND=127.0.0.1` so the app is reachable only through Caddy, then run `docker compose up -d`.
-3. Put this in `/etc/caddy/Caddyfile` (use your domain and `APP_PORT`), then `sudo systemctl reload caddy`:
-
-   ```
-   cattle.example.com {
-       reverse_proxy 127.0.0.1:3036
-   }
-   ```
-
-4. Open `https://cattle.example.com` and confirm that it loads and you can sign in.
-5. Turn on the HTTPS-only settings in `.env` and run `docker compose up -d`:
-
-   ```
-   COOKIE_SECURE=true
-   HSTS=true
-   ```
-
-### Caddy in Compose
-
-Instead of installing Caddy on the host, add it to the stack with `docker-compose.prod.yml`:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-```
-
-The production override sets up networks (`caddy-app`, `app-db`, `caddy-cloudflared`), removes host port publishing for the app, and runs Caddy inside Compose.
-
-With a `Caddyfile` next to it:
-
-```
-app.example.com {
-    reverse_proxy app:3000
-}
-```
-
-The app container listens on `0.0.0.0:3000` internally but is only accessible through the private `caddy-app` network. No host port is published.
-
-### Notes
-
-- The app trusts one proxy hop (`trust proxy` is 1 in `app.js`) and uses the proxy's `X-Forwarded-Proto` header to know a request arrived over HTTPS. Caddy sets that header. Any other proxy (nginx, Traefik) must set it as well, or the secure cookie is never sent and login fails.
-- HSTS tells browsers to refuse plain HTTP for the whole `HSTS_MAX_AGE`, and that cannot be undone from the server. To try it out, start with `HSTS_MAX_AGE=300` and raise it once HTTPS has been working for a while. The header does not cover subdomains.
-- If sign-in fails with "the session was not saved", `COOKIE_SECURE=true` is set while the site is reached over plain HTTP.
+- **TLS Termination:** Since TLS terminates at the Cloudflare edge, the connection from Cloudflare to your tunnel connector is encrypted. The connection from the connector to your containers is plain HTTP.
+- **Client-IP Trust:** The tunnel connector sets `X-Forwarded-For` to its own address (the connector itself). The app uses `trust proxy 1` to correctly identify the tunnel as the single trusted proxy.
+- **Secure Cookies:** Even though the internal connection is HTTP, the app knows it is behind a secure edge because Cloudflare sets the `X-Forwarded-Proto: https` header. The app uses this to send `Secure` cookies.
+- **HSTS:** HSTS is managed by Cloudflare, not by the local services.
 
 ## Health checks
 
@@ -194,7 +152,7 @@ If the database is unreachable when the app starts, the app exits and Compose re
 - **Docker:** run `scripts/backup.sh`. It runs `pg_dump` inside the db container, so you do not need PostgreSQL tools on the host.
 - **Manual install:** run `DATABASE_URL=postgres://... scripts/backup.sh`. Your local `pg_dump` must be the same major version as the server or newer.
 
-Pass a directory to write somewhere else: `scripts/backup.sh /mnt/nas/cattle`.
+Pass a directory to write somewhere else: `scripts/backup.sh /mnt/nas/cattle`
 
 Run it daily with cron (`crontab -e`):
 
@@ -246,3 +204,4 @@ Test a restore into a scratch database now and then. A backup you have never res
 - Status and health: `docker compose ps`
 - Update: `git pull && ./install.sh`
 - The server shuts down cleanly on SIGTERM and SIGINT
+```

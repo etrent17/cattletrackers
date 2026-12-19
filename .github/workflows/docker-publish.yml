@@ -75,6 +75,28 @@ jobs:
           test "$(curl -fsS -b jar http://localhost:3000/api/cattle | grep -o '"tagNumber"' | wc -l)" -ge 8
           echo "Smoke test passed"
 
+      - name: Build landing for the smoke test (amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./landing
+          load: true
+          tags: landing:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test landing image
+        run: |
+          docker run -d --name landing --network host \
+            -e PORT=8080 \
+            landing:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health; then echo; break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:8080/health
+          curl -fsS http://localhost:8080/
+          echo "Landing smoke test passed"
+
       - name: App logs
         if: always()
         run: docker logs app || true
@@ -84,6 +106,16 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.name.outputs.image }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/claude/adoring-hypatia-oxjcc2' }}
+            type=sha,format=short
+
+      - name: Tags (landing)
+        id: landing-meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.name.outputs.image }}-landing
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=dev,enable=${{ github.ref == 'refs/heads/claude/adoring-hypatia-oxjcc2' }}
@@ -103,5 +135,16 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Publish landing (amd64 and arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./landing
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.landing-meta.outputs.tags }}
+          labels: ${{ steps.landing-meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
