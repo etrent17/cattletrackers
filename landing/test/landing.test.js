@@ -89,6 +89,8 @@ describe('configuration validation', () => {
     assert.throws(() => validateHostname('ex ample.com', 'X'), /valid hostname/);
     assert.throws(() => validateHostname(undefined, 'X'), /valid hostname/);
     assert.equal(validateHostname('Example.COM', 'X'), 'example.com');
+    // Single-label hostnames are valid (e.g. the docker-compose default and CI smoke test).
+    assert.equal(validateHostname('localhost', 'X'), 'localhost');
   });
 
   test('rejects APP_BASE_URL values that are not a clean origin', () => {
@@ -152,6 +154,13 @@ describe('canonical www redirect', () => {
       .set('Forwarded', 'host=evil.test')
       .expect(301);
     assert.equal(res.headers.location, `https://${LANDING}/x`);
+  });
+
+  test('does not redirect when the www and canonical domains are the same host', async () => {
+    // Local/CI setups configure both domains to the same value (e.g.
+    // "localhost"); redirecting there would loop forever.
+    const sameHostApp = createApp(baseConfig({ wwwDomain: LANDING }));
+    await request(sameHostApp).get('/').set('Host', LANDING).expect(200);
   });
 });
 

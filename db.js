@@ -7,9 +7,35 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 // without a listener that would crash the process. The pool replaces the client on the next query.
 pool.on('error', (err) => console.error('PostgreSQL idle client error:', err.message));
 
+// PostgreSQL may still be starting when the app boots (e.g. Docker Compose
+// starts containers in parallel). Retry a trivial query until the database
+// accepts connections so initSchema never races database startup.
+const MAX_CONNECTION_ATTEMPTS = 10;
+const RETRY_DELAY_MS = 500;
+
+async function waitForDatabase() {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await pool.query('SELECT 1');
+      return;
+    } catch (err) {
+      if (attempt >= MAX_CONNECTION_ATTEMPTS) {
+        throw new Error(
+          `Failed to connect to PostgreSQL after ${MAX_CONNECTION_ATTEMPTS} attempts: ${err.message}`
+        );
+      }
+      console.error(
+        `PostgreSQL not ready (attempt ${attempt}/${MAX_CONNECTION_ATTEMPTS}): ${err.message}; retrying in ${RETRY_DELAY_MS}ms`
+      );
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    }
+  }
+}
+
 // Each feature keeps its tables in its own function below and is listed here once.
 // Every step must be safe to run on every start (IF NOT EXISTS, guarded data migrations).
 async function initSchema() {
+  await waitForDatabase();
   await coreSchema();
   await calvingSchema();
   await treatmentSchema();

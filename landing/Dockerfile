@@ -14,5 +14,5 @@ COPY server.js ./
 COPY public ./public
 
 USER node
-EXPOSE 3000
+EXPOSE 8080
 CMD ["node", "server.js"]

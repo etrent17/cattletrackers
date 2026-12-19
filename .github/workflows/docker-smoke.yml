@@ -8,12 +8,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: docker-smoke-\${{ github.event.pull_request.number || github.ref }}
+  group: docker-smoke-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   smoke:
-    name: Build and smoke-test Docker image
+    name: Build and smoke-test Docker images
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -35,10 +35,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build image
-        run: docker build --pull --tag cattletrackers:pr .
+      - name: Build images
+        run: |
+          docker build --pull --tag cattletrackers:pr .
+          docker build --pull --tag landing:pr ./landing
 
-      - name: Start image
+      - name: Start images
         run: |
           docker run --detach --name cattletrackers-pr --network host \
             -e PORT=3000 \
@@ -46,9 +48,16 @@ jobs:
             -e SESSION_SECRET=ci-only-secret \
             -e DEMO_MODE=true \
             cattletrackers:pr
+          docker run --detach --name landing-pr --network host \
+            -e PORT=8080 \
+            -e LANDING_DOMAIN=localhost \
+            -e LANDING_WWW_DOMAIN=localhost \
+            -e APP_BASE_URL=http://localhost:3000 \
+            landing:pr
 
       - name: Check container endpoints
         run: |
+          # App checks
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:3000/api/health >/dev/null; then
               break
@@ -61,12 +70,27 @@ jobs:
           curl -fsS -o /dev/null http://localhost:3000/login.html
           curl -fsS -X POST -c jar http://localhost:3000/api/auth/demo | grep -q '"user"'
           test "$(curl -fsS -b jar http://localhost:3000/api/cattle | grep -o '"tagNumber"' | wc -l)" -ge 8
-          echo "Docker smoke test passed"
+          echo "App smoke test passed"
+
+          # Landing checks
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://localhost:8080/health
+          curl -fsS http://localhost:8080/
+          echo "Landing smoke test passed"
 
       - name: Container logs
         if: always()
-        run: docker logs cattletrackers-pr || true
+        run: |
+          docker logs cattletrackers-pr || true
+          docker logs landing-pr || true
 
-      - name: Remove container
+      - name: Remove containers
         if: always()
-        run: docker rm -f cattletrackers-pr || true
+        run: |
+          docker rm -f cattletrackers-pr || true
+          docker rm -f landing-pr || true
