@@ -74,13 +74,24 @@ jobs:
 
           # Landing checks
           for i in $(seq 1 30); do
+            if ! docker ps -q -f name=landing-pr | grep -q .; then
+              echo "Landing container exited early; logs:"
+              docker logs landing-pr || true
+              exit 1
+            fi
             if curl -fsS http://localhost:8080/health >/dev/null; then
               break
             fi
             sleep 2
           done
           curl -fsS http://localhost:8080/health
-          curl -fsS http://localhost:8080/
+          # The marketing page must be served with the app CTA placeholder replaced.
+          page="$(curl -fsS http://localhost:8080/)"
+          echo "$page" | grep -q "<title>Cattle Trackers"
+          if echo "$page" | grep -q "__APP_BASE_URL__"; then
+            echo "CTA placeholder was not replaced"
+            exit 1
+          fi
           echo "Landing smoke test passed"
 
       - name: Container logs

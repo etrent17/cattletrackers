@@ -185,8 +185,9 @@ function createApp(config = {}) {
   // never trusted and are not forwarded. The bridge sets X-Forwarded-For to
   // the immediate peer address (the Cloudflare tunnel connector), matching
   // the current Caddy behavior (X-Forwarded-For {remote}). The app keeps
-  // `trust proxy 1`. Prompt 4.2 coordinates the trust boundary if real
-  // visitor IPs are needed.
+  // `trust proxy 1`. Changing the trust boundary (e.g. consuming
+  // CF-Connecting-IP behind an allowlisted tunnel hop) is a separate change;
+  // see landing/README.md ("Client-IP forwarding contract").
   //
   // The raw body is forwarded byte-for-byte so the app's own validation,
   // honeypot, and rate limiting see exactly what the browser sent. The

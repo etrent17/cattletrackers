@@ -1,12 +1,12 @@
 # Handoff: cattletrackers
 
-Last updated: 2026-12-18 (Prompt 4.1 complete; PR #52 open against `main`).
+Last updated: 2026-12-19 (Prompts 4.1 and 4.2 merged to `main`; Prompt 4.3 CI/docs work complete on `prompt/4.3-ci-docs-deployment`, pending PR review).
 
 ## Project snapshot
 
 - **Repo:** `etrent17/cattletrackers` (GitHub). Livestock management app: Node.js/Express server, PostgreSQL, vanilla-JS frontend (ES modules under `src/`), Docker deployment, Cloudflare Tunnel.
 - **Default branch:** `main`. **Active plan: Phase 4** — split the Caddy-served landing into a dedicated Express landing image alongside the Node/Express app (`prompts/README.md` on `main`; Phase 3 prompts 3.1–3.4 are deprecated/historical).
-- **Phase 4 order:** 4.1 landing image (**done, PR #52 open**) → 4.2 Compose/network isolation/tunnel routing → 4.3 CI, docs, deployment validation. Prompts live in `prompts/4.x/` on `main`.
+- **Phase 4 order:** 4.1 landing image (**done, PR #52 merged**) → 4.2 Compose/network isolation/tunnel routing (**done, PRs #53/#54 merged**) → 4.3 CI, docs, deployment validation (**done locally; PR pending**, branch `prompt/4.3-ci-docs-deployment`; live staging validation remains an owner task). Prompts live in `prompts/4.x/` on `main`.
 - **Branch naming:** `prompt/X.Y-<topic>` for the task stack, `fix/<topic>` for fixes. **Phase 4 PRs target `main`** (the old "target `prompt/3.1-local-validation`" rule is obsolete).
 - **Stack:** Express 5, `pg`, argon2, express-session, nodemailer; `node --test` runner (no Jest). `main` Dockerfile base is `node:22-alpine`; the Node 24 upgrade exists only on the unmerged integration branch (see below).
 
@@ -14,12 +14,22 @@ Last updated: 2026-12-18 (Prompt 4.1 complete; PR #52 open against `main`).
 
 | Item | State |
 |---|---|
-| **PR #52** — `feat(landing): dedicated Express landing image and contact bridge (Prompt 4.1)` (`prompt/4.1-express-landing` → `main`) | **OPEN**, commit `21d02b3`, branched from `origin/main` `e4579f3`. |
-| Local checkout | On `prompt/4.1-express-landing`, tracking origin. |
-| **Stash** | `stash@{0}` "pre-4.1: local lvh.me demo experiments" — the uncommitted `site/index.html` + `site/landing.js` edits from the previous session (local-only `lvh.me` demo URL; undefined `setupDemoButton()` call; removed `loadPublicStats()`). **Review and revert or finish before any deploy** — the README flags them as must-not-ship. |
-| Untracked working files | `HANDOFF.md`, `TUNNEL-VALIDATION-RUNBOOK.md` (intentionally untracked; runbook is Phase 3-era but may still help the live tunnel work). |
+| **PR #52** — landing image + contact bridge (Prompt 4.1) | **MERGED** into `main`. |
+| **PRs #53/#54** — Compose, network isolation, tunnel routing (Prompt 4.2) | **MERGED** into `main` (`69a0e90`). Note: the `Docker image` workflow run on the merge commit **failed** — the landing smoke step in `docker-publish.yml` started the landing container without its required env vars; fixed on the 4.3 branch. |
+| Local checkout | On `prompt/4.3-ci-docs-deployment`, branched from `origin/main` `69a0e90`. |
+| **Stash** | `stash@{0}` "pre-4.1: local lvh.me demo experiments" — still present. **Review and revert or finish before any deploy** — the README flags them as must-not-ship. |
+| Working docs | `HANDOFF.md` and `TUNNEL-VALIDATION-RUNBOOK.md` are now **tracked** on `main` (committed in 4.2). The runbook was rewritten for the Phase 4 architecture on the 4.3 branch (no Caddy, `landing:8080`/`app:3000`, hex DB password, forged-header test). |
 | Integration branch | `prompt/3.1-local-validation` (`f2a89cc`, PRs #49–#51: staging validation, Node 24, e2e app-ready fixes) is **still not merged into `main`** and is one commit behind it. README lists the merge as a todo. |
-| Compose files | Untouched by 4.1, as the prompt requires. Landing integration is Prompt 4.2. |
+| Compose files | Landing integration landed in 4.2: local/staging/prod profiles, least-privilege networks, no published host ports in the tunnel profiles. |
+
+## What was done on the 4.3 branch (Prompt 4.3)
+
+- **CI:** fixed the broken landing smoke in `docker-publish.yml` (missing `LANDING_DOMAIN`/`LANDING_WWW_DOMAIN`/`APP_BASE_URL` env vars — the container exited and the step failed on `main`); added fail-fast with container logs and a marketing-page/CTA-placeholder content check; same hardening in `docker-smoke.yml`; wired the landing unit tests (`cd landing && npm ci && npm test`) into `test.yml` (the root `npm test` glob does not pick up `landing/test/`).
+- **Two small fixes found during local validation:** (1) the app healthcheck in `docker-compose.yml` used `http://localhost:3000`, but inside the container `localhost` can resolve to `::1` first while the app listens on IPv4 only (`listenOnFreePort` binds `0.0.0.0`), so the container was permanently marked unhealthy even when healthy — changed to `127.0.0.1` (the landing healthcheck is unaffected: landing binds `::` dual-stack). (2) `.gitignore` did not cover `.env.staging`/`.env.production` (the runbook claimed it did) — added both.
+- **Local validation (all passed):** landing `/health`, marketing page (title, CTA injected from `APP_BASE_URL`, no placeholder left), assets, canonical www 301, host allowlist (unknown Host → 403), app UI 404 on landing; app `/api/health`, login 200 with `HttpOnly; SameSite=Lax` cookie (`COOKIE_SECURE=false`), and with `COOKIE_SECURE=true` express-session withholds `Set-Cookie` over plain HTTP (by design) and sends `Secure` when the request is secure (`X-Forwarded-Proto: https` under `trust proxy 1`); contact bridge passes the app's real 400 validation JSON through, returns 405 for GET/PUT, and app auth/API routes 404 on the landing hostname; all three services healthy; app/landing logs contain no secrets or contact bodies. Test suites: landing 25/25, root 801/801 (against the local `cattle-test-pg` Postgres).
+- **Docs:** `docs/deployment.md` gained the split-deployment section (contact-bridge contract, client-IP trust contract + external verification steps, staging profile, deployment/rollback notes preserving `pgdata` and old images); `DB_PASSWORD` guidance changed to URL-safe `openssl rand -hex 24`; `.env.example` updated (staging tunnel token, no Caddy references); `TUNNEL-VALIDATION-RUNBOOK.md` rewritten for Phase 4; `landing/README.md` and `landing/server.js` stale 4.2 notes updated; root README status section refreshed; `docs/architecture-and-data.md` gained a deployment-topology section; `Caddyfile` marked historical/not-an-active-origin; stale Caddy comment in `routes/contact.js` fixed.
+- **Not performed (owner):** live staging/Cloudflare validation — no staging tunnel token or real staging hostnames were available on this host (`.env.staging` does not exist; the `CLOUDFLARE_TUNNEL_TOKEN` in `.env.local` belongs to the lvh.me local demo, not a staging deployment); the runbook documents the manual steps. Client-IP propagation is **not claimed to pass**; the docs state the current contract (app sees the tunnel connector's address for bridged contact submissions) and the verification procedure.
+- **Pre-existing issue observed, not fixed (out of 4.3 scope):** `routes/contact.js` uses `keyGenerator: (req) => req.ip`, which makes express-rate-limit v8 log a non-fatal `ERR_ERL_KEY_GEN_IPV6` ValidationError at startup (the app runs fine; the error is logged, not thrown). Worth a separate fix using the `ipKeyGenerator` helper.
 
 ## What was done this session (Prompt 4.1)
 
@@ -42,11 +52,11 @@ Built the dedicated Express landing service in `landing/` (isolated build contex
 
 ## Next steps
 
-1. **Prompt 4.2** — Compose, network isolation, and tunnel routing (`prompts/4.x/prompt-4.2-compose-tunnel.md` on `main`). Inputs from 4.1: landing env vars (`LANDING_DOMAIN`, `LANDING_WWW_DOMAIN`, `APP_BASE_URL`, optional `CONTACT_BRIDGE_TARGET`/`BODY_LIMIT`/`PORT`), `GET /health` for healthchecks, no DB/SMTP/session secrets for the landing container, client-IP trust-boundary decision, no published host ports in tunnel profiles.
-2. **Prompt 4.3** — CI, documentation, deployment validation (after 4.2).
+1. **Finish Prompt 4.3** — local Compose validation, PR against `main` (branch `prompt/4.3-ci-docs-deployment`). Production cutover requires a separate explicit owner decision.
+2. **Live staging validation (owner)** — follow the rewritten `TUNNEL-VALIDATION-RUNBOOK.md` with a separate staging tunnel token and real staging hostnames; verify client-IP propagation and forged headers from an external network and record redacted results.
 3. **Resolve `stash@{0}`** (lvh.me experiments): revert or finish before any deploy.
 4. **Merge `prompt/3.1-local-validation` into `main`** (README todo; carries Node 24 + e2e fixes). Note the base-image divergence: `main` Dockerfile is `node:22-alpine`, that branch moves to `node:24-alpine` — the landing Dockerfile currently follows `main` (22).
-5. Phase 3 leftovers (superseded but possibly useful): live tunnel validation via `TUNNEL-VALIDATION-RUNBOOK.md`, prod Caddy 80/443 publishing decision.
+5. Prod Caddy 80/443 publishing decision (historical: applies to the old prod stack; the Phase 4 prod profile publishes no host ports).
 
 ## Environment & tooling notes (this host)
 
@@ -57,7 +67,7 @@ Built the dedicated Express landing service in `landing/` (isolated build contex
 - **Repo line endings are mixed** (some files CRLF, some LF); no `.gitattributes`. New files written with LF.
 - **Embedded Postgres** (for app API/e2e tests, not needed for landing tests): `/tmp/pg-e2e` via `embedded-postgres` npm package; start with `node /tmp/pg-e2e/start-pg.js` (prints `PG-READY`; localhost:5432, `postgres`/`postgres`, db `cattle_test`). `/tmp` may be wiped on reboot. Stop with `pkill -f 'start-[p]g.js'` — the bracket trick matters (plain patterns match the shell's own command line and kill the shell).
 - **App tests:** `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/cattle_test npm test` (unit+API) / `npm run test:e2e` (browser; files run one at a time and share one DB — never run two suites concurrently).
-- **CI workflows** (`.github/workflows/`): `test.yml`, `docker-smoke.yml`, `docker-publish.yml`. Landing tests are NOT yet wired into CI (Prompt 4.3 scope); root `npm test` glob doesn't pick up `landing/test/`.
+- **CI workflows** (`.github/workflows/`): `test.yml`, `docker-smoke.yml`, `docker-publish.yml`. Landing unit tests are wired into `test.yml` on the 4.3 branch (`cd landing && npm ci && npm test`); the root `npm test` glob still doesn't pick up `landing/test/`.
 - **Host noise:** `postgres` processes owned by uid 70 are NOT ours; leave them alone.
 
 ## Key technical context

@@ -19,7 +19,26 @@ src/                 browser ES modules
   models/ utils/     Cattle model, validators, date helpers, escapeHtml, feedback, money (cents), csv, connectivity (online/offline state)
 test/                unit tests (unit/), API tests (api/), shared setup (helpers/)
 e2e/                 browser tests (Playwright): smoke test, one file per feature; shared setup in helpers.js and helpers/
+landing/             dedicated Express landing service (own package, image, and tests):
+                     marketing site, /health, www redirect, POST /api/contact bridge
 ```
+
+## Deployment topology
+
+The active deployment splits the public surface into two Express services behind one Cloudflare Tunnel; Caddy is not an active origin (the root `Caddyfile` is historical reference only):
+
+```
+Internet -> Cloudflare edge (TLS) -> Cloudflare Tunnel -> cloudflared
+  landing + www hostnames -> http://landing:8080   (landing service)
+  app hostname            -> http://app:3000       (this app)
+```
+
+- The **landing service** (`landing/`, separate image and build context) serves the marketing site, `GET /health`, the canonical www -> landing redirect, and bridges exactly one route, `POST /api/contact`, to this app over the private `landing-app` network. It holds no database, SMTP, or session credentials, and it never serves or proxies app auth routes.
+- **This app** owns authentication, all application APIs, contact-form validation, and email delivery.
+- **PostgreSQL is private:** only the app joins the `app-db` network; landing and cloudflared cannot reach the database.
+- Compose profiles: `docker-compose.yml` (local), `docker-compose.staging.yml` and `docker-compose.prod.yml` (tunnel profiles; no published host ports).
+
+Full details, including the contact-bridge contract, the client-IP trust contract, staging, and rollback: [docs/deployment.md](deployment.md).
 
 ## Request flow
 
