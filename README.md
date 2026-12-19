@@ -29,27 +29,24 @@ Cattle Trackers is a livestock management web application: an Express server, a 
 
 ## Production landing deployment status
 
-Status of the [production landing container plan](plan/2026-12-08/landing-container-production-plan.md) as of 2026-12-20. Target architecture: Cloudflare Tunnel → landing:8080 (for landing/www) and → app:3000 (for the app), with PostgreSQL kept private. Caddy is no longer an active origin. Domains: `example.com` (landing), `www.example.com` (redirects to the canonical landing domain), `app.example.com` (authenticated app).
+Status of the [production landing container plan](plan/2026-12-08/landing-container-production-plan.md) as of 2026-12-19. Active architecture: Cloudflare Tunnel → landing:8080 (for landing/www) and → app:3000 (for the app), with PostgreSQL kept private. Caddy is no longer an active origin (the root `Caddyfile` is historical reference only). Domains: `example.com` (landing), `www.example.com` (redirects to the canonical landing domain), `app.example.com` (authenticated app).
 
 ### Accomplished
 
-- Production Compose configuration (`docker-compose.prod.yml`) and `.env.example` merged into `main`.
-- Landing service: Dedicated Express container (Prompt 4.1) handles the marketing site, canonical `www` redirect, and a fixed-destination POST `/api/contact` bridge to the app.
-- App service: The main Express app owns all validation, email delivery, and authenticated APIs.
-- Cloudflare Tunnel configuration: Routes traffic directly to the landing service (port 8080) and the app service (port 3000).
-- The app is not publicly exposed: no published app port and least-privilege Compose networks (the database is isolated from the tunnel connector).
-- Landing contact form: external JavaScript, server-side validation, field length limits, rate limiting plus honeypot, explicit response codes, and success shown only after backend confirmation; covered by automated API tests and CI (contact-form and Docker smoke workflows).
+- Landing service (Prompt 4.1, PR #52): dedicated Express container handles the marketing site, `GET /health`, the canonical `www` redirect, and a fixed-destination POST `/api/contact` bridge to the app. It receives no database, SMTP, or session credentials. See [landing/README.md](landing/README.md).
+- App service: the main Express app owns all validation, email delivery, and authenticated APIs. The landing hostname exposes no app auth routes.
+- Compose and network isolation (Prompt 4.2, PRs #53/#54): least-privilege networks (`app-db`, `landing-app`, `landing-tunnel`, `app-tunnel`), local/staging/production profiles, no published host ports in the tunnel profiles, and the database reachable only by the app.
+- CI (Prompt 4.3): the image workflow builds, smoke-tests, and publishes both images (`cattletrackers` and `cattletrackers-landing`); the landing image smoke check covers `GET /health` and the marketing page; the landing unit tests run in the Tests workflow alongside the full end-to-end suite.
+- Documentation (Prompt 4.3): deployment docs describe the active tunnel deployment, the contact-bridge contract, the client-IP trust contract and how to verify it, URL-safe database password generation, and deployment/rollback notes that preserve database volumes and keep the previous known-good images until staging is accepted.
+- Landing contact form: external JavaScript, server-side validation, field length limits, rate limiting plus honeypot, explicit response codes, and success shown only after backend confirmation; covered by automated API tests and CI.
 - Placeholder marketing content replaced; CDN assets kept with SRI.
-- Local validation stack (Prompt 3.1) and staging validation configuration (Prompt 3.2) merged into the integration branch `prompt/3.1-local-validation`, along with the e2e app-ready race fixes (PRs #50, #51).
-- Prompt 3.3 (Cloudflare Tunnel validation) audited locally; a VPS runbook (`TUNNEL-VALIDATION-RUNBOOK.md`) is prepared for the live validation.
 
 ### Still todo
 
-- Live staging/production tunnel validation on the VPS (Prompt 3.3 acceptance tests), especially original-client IP propagation: verify that the real client address is correctly propagated and test for forged forwarding headers.
+- Live staging validation on the VPS with a separate staging tunnel token and real staging hostnames (`TUNNEL-VALIDATION-RUNBOOK.md`, updated for the Phase 4 architecture). Not performed by the agent: no tunnel token or staging hostnames were available. In particular, original-client IP propagation must be verified from an external network (and forged forwarding headers tested) before any claim that it works; under the current trust contract the app sees the tunnel connector's address for bridged contact submissions.
 - Decide whether production Cloudflare Tunnel should keep publishing `80/443` on the host (it currently allows bypassing Cloudflare) — required before cutover.
-- Production cutover (Prompt 3.4): backups, inventory (image digests, volumes, networks, DNS, tunnel routes), rollback drill, DNS/Tunnel cutover, monitoring, and documentation updates.
-- Merge the integration branch back into `main` (it carries the 3.1/3.2 work and e2e fixes, and is one commit behind main).
-- Minor cleanups: fix the `.env.production` reference in Prompt 3.3; stale `cattle.example.com` references in `docs/deployment.md`.
+- Production cutover (separate explicit owner decision): backups, inventory (image digests, volumes, networks, DNS, tunnel routes), rollback drill, DNS/Tunnel cutover, monitoring, and documentation updates.
+- Merge the integration branch `prompt/3.1-local-validation` back into `main` (it carries the 3.1/3.2 work and the e2e app-ready race fixes, PRs #50/#51, and is one commit behind main).
 
 ## Quick start
 

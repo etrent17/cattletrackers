@@ -71,9 +71,11 @@ keeps `trust proxy 1`. Cookies and `Authorization` headers are never
 forwarded; `Origin` is preserved so the app's contact origin check keeps
 working.
 
-**Integration requirement for Prompt 4.2:** if real visitor IPs are needed
-for the app's contact rate limiting, the trust boundary must be the tunnel
-network. Recommended options, in order of preference:
+**Current state (Prompt 4.2 merged):** the bridge preserves this behavior —
+for bridged contact submissions the app's rate limiting sees the tunnel
+connector's address, not the visitor's. If real visitor IPs are needed later,
+the trust boundary must be the tunnel network. Recommended options, in order
+of preference:
 
 1. Route the app hostname directly through the tunnel (already the Phase 4
    target) and let the app read `CF-Connecting-IP` from the tunnel hop, or
@@ -81,15 +83,16 @@ network. Recommended options, in order of preference:
    peer is an allowlisted cloudflared address (new config, e.g.
    `TRUSTED_PROXY_IPS`), and document the change here.
 
-Until 4.2 lands, the bridge preserves today's behavior (rate limiting sees
-the tunnel connector's address).
+Do not claim IP propagation passes without evidence; verify per
+`docs/deployment.md` ("Client-IP trust contract") and
+`TUNNEL-VALIDATION-RUNBOOK.md` (6.7/6.8).
 
 ## Assets
 
 `landing/public/` contains **copies** of `site/index.html`, `site/landing.js`,
-and `site/styles.css` (the image context is limited to landing files; the
-compose files still mount `site/` for the current Caddy service, which this
-prompt does not change). `index.html` in the landing copy has its hardcoded
+and `site/styles.css` (the image context is limited to landing files). No
+active Compose profile serves `site/` through Caddy anymore. `index.html` in
+the landing copy has its hardcoded
 `https://app.example.com/login.html` URLs rewritten to the
 `__APP_BASE_URL__` placeholder, which `server.js` replaces at request time.
 
@@ -113,5 +116,7 @@ LANDING_DOMAIN=example.com LANDING_WWW_DOMAIN=www.example.com \
 APP_BASE_URL=https://app.example.com node landing/server.js
 ```
 
-Compose integration (networks, tunnel routes, health checks) is Prompt 4.2;
-this prompt leaves all Compose files unchanged.
+Compose integration (least-privilege networks, tunnel routing, health checks)
+landed in Prompt 4.2: see `docker-compose.yml` and the staging/production
+profiles. The active deployment is Cloudflare Tunnel -> `landing:8080` (landing
+and www) and -> `app:3000` (app); Caddy is not an active origin.

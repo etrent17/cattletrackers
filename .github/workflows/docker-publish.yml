@@ -1,7 +1,10 @@
 name: Docker image
 
-# Builds the app image, starts it against PostgreSQL and checks /api/health,
-# then publishes it to GitHub Packages: ghcr.io/<owner>/cattletrackers
+# Builds the app image and the landing image (landing/ build context), smoke
+# tests both (app: /api/health and the demo herd; landing: /health and the
+# marketing page), then publishes them to GitHub Packages:
+#   ghcr.io/<owner>/cattletrackers         (app)
+#   ghcr.io/<owner>/cattletrackers-landing (landing)
 #   :latest  from main
 #   :dev     from the integration branch (all finished features, before they reach main)
 #   :sha-<commit> for every published build
@@ -86,20 +89,39 @@ jobs:
 
       - name: Smoke test landing image
         run: |
+          # The landing service requires LANDING_DOMAIN, LANDING_WWW_DOMAIN and
+          # APP_BASE_URL (all non-secret) and exits on a configuration error;
+          # fail fast with the container logs instead of retrying a dead port.
           docker run -d --name landing --network host \
             -e PORT=8080 \
+            -e LANDING_DOMAIN=localhost \
+            -e LANDING_WWW_DOMAIN=localhost \
+            -e APP_BASE_URL=http://localhost:3000 \
             landing:ci
           for i in $(seq 1 30); do
+            if ! docker ps -q -f name=landing | grep -q .; then
+              echo "Landing container exited early; logs:"
+              docker logs landing || true
+              exit 1
+            fi
             if curl -fsS http://localhost:8080/health; then echo; break; fi
             sleep 2
           done
           curl -fsS http://localhost:8080/health
-          curl -fsS http://localhost:8080/
+          # The marketing page must be served with the app CTA placeholder replaced.
+          page="$(curl -fsS http://localhost:8080/)"
+          echo "$page" | grep -q "<title>Cattle Trackers"
+          if echo "$page" | grep -q "__APP_BASE_URL__"; then
+            echo "CTA placeholder was not replaced"
+            exit 1
+          fi
           echo "Landing smoke test passed"
 
-      - name: App logs
+      - name: Container logs
         if: always()
-        run: docker logs app || true
+        run: |
+          docker logs app || true
+          docker logs landing || true
 
       - name: Tags
         id: meta

@@ -1,4 +1,12 @@
-# Cattle Trackers - Production Caddy Configuration
+# Cattle Trackers - Caddy Configuration (HISTORICAL - NOT AN ACTIVE ORIGIN)
+#
+# Caddy is no longer part of the active deployment. The active architecture is
+# Cloudflare Tunnel -> landing:8080 (landing/www) and -> app:3000 (app), with
+# the dedicated Express landing service (landing/) replacing the Caddy-served
+# marketing site. No active Compose profile (local, staging, production)
+# routes traffic through Caddy. This file is kept for historical reference
+# only; see docs/deployment.md ("Split deployment: landing + app").
+#
 # Cloudflare terminates public TLS (HTTPS at edge)
 # Tunnel origin is HTTP to Caddy on private network (http://caddy:80)
 #

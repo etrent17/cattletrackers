@@ -52,8 +52,11 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      # /api/health returns 503 when the database is unreachable; wget exits non-zero on that
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      # /api/health returns 503 when the database is unreachable; wget exits non-zero on that.
+      # Use 127.0.0.1, not localhost: inside this container localhost can resolve to
+      # ::1 first while the app listens on IPv4 only, which makes the check fail
+      # even when the app is healthy.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3

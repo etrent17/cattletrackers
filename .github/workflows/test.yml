@@ -51,6 +51,15 @@ jobs:
           # Chromium is installed explicitly below
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
 
+      - name: Landing service tests
+        # The landing service (landing/) has its own package and test suite
+        # (node:test + supertest, no database). The root npm test glob does
+        # not pick up landing/test/, so it runs separately here.
+        run: |
+          cd landing
+          npm ci
+          npm test
+
       - name: Unit and API tests
         run: npm test
 
