@@ -33,7 +33,7 @@ Prompts 3.1-3.4 are retained as historical records only. Do not execute their Ca
 
 - Prompt 3.1 - Deprecated local validation
 - Prompt 3.2 - Deprecated staging validation
-- Prompt 3.3 - Deprecated Cloudflare Tunnel validation
+- Prompt 3.3 - Deprecated tunnel validation
 - Prompt 3.4 - Deprecated production cutover
 
 ### Phase 4: Split Express Landing and App
@@ -46,13 +46,14 @@ Complete in order:
 
 ## Phase 4 Target Architecture
 
-- Cloudflare Tunnel routes the landing and www hostnames to the landing Express service.
-- Cloudflare Tunnel routes the app hostname directly to the existing Node/Express app.
+- The VPS-managed tunnel routes landing/www to the landing Express service on loopback port 8080.
+- The VPS-managed tunnel routes the app hostname to the existing Node/Express app on loopback port 3000.
+- Tunnel software, credentials, provider configuration, and public routes are managed outside this repository.
 - The landing service serves only marketing content, health/redirect behavior, and the exact POST /api/contact bridge.
 - The main app remains the owner of contact validation and email delivery, authentication, application APIs, and app UI.
 - PostgreSQL is reachable only by the main app.
 - No Caddy origin remains in active Phase 4 Compose profiles.
-- Staging and production tunnel profiles publish no app, landing, or database host ports.
+- Staging and production publish app and landing ports on loopback only; PostgreSQL has no host port.
 
 Phase 4 does not authorize production cutover. Prompt 4.3 prepares and verifies the rollout; live production route changes require explicit owner approval.
 
@@ -63,6 +64,6 @@ Use the Compose files named by the assigned prompt.
     docker compose -f <compose files> config --quiet
     docker compose -f <compose files> up -d --build
     docker compose -f <compose files> ps
-    docker compose -f <compose files> logs --tail=100 landing app db cloudflared
+    docker compose -f <compose files> logs --tail=100 landing app db
 
 Never print environment files or secrets in command output.

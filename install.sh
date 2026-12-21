@@ -25,8 +25,8 @@ if [[ ! -f .env ]]; then
   umask 077
   cat > .env <<EOF
 APP_PORT=3036
-# Use 127.0.0.1 when a reverse proxy on this host serves HTTPS
-APP_BIND=0.0.0.0
+# Loopback only; local reverse proxies and host-managed tunnels use this origin.
+APP_BIND=127.0.0.1
 DB_USER=cattle
 DB_NAME=cattle
 DB_PASSWORD=$(openssl rand -hex 24)

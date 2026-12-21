@@ -25,20 +25,19 @@ landing/             dedicated Express landing service (own package, image, and 
 
 ## Deployment topology
 
-The active deployment splits the public surface into two Express services behind one Cloudflare Tunnel; Caddy is not an active origin (the root `Caddyfile` is historical reference only):
+The public surface is split into two Express services behind a tunnel process managed on the VPS, outside this repository. Caddy is not active; the root `Caddyfile` is retained for historical reference.
 
 ```
-Internet -> Cloudflare edge (TLS) -> Cloudflare Tunnel -> cloudflared
-  landing + www hostnames -> http://landing:8080   (landing service)
-  app hostname            -> http://app:3000       (this app)
+Internet -> external edge (TLS) -> host-managed tunnel -> loopback origins
+  landing + www -> 127.0.0.1:8080
+  app            -> 127.0.0.1:3000
 ```
 
-- The **landing service** (`landing/`, separate image and build context) serves the marketing site, `GET /health`, the canonical www -> landing redirect, and bridges exactly one route, `POST /api/contact`, to this app over the private `landing-app` network. It holds no database, SMTP, or session credentials, and it never serves or proxies app auth routes.
-- **This app** owns authentication, all application APIs, contact-form validation, and email delivery.
-- **PostgreSQL is private:** only the app joins the `app-db` network; landing and cloudflared cannot reach the database.
-- Compose profiles: `docker-compose.yml` (local), `docker-compose.staging.yml` and `docker-compose.prod.yml` (tunnel profiles; no published host ports).
-
-Full details, including the contact-bridge contract, the client-IP trust contract, staging, and rollback: [docs/deployment.md](deployment.md).
+- The **landing service** (`landing/`, separate image and build context) serves the marketing site, `GET /health`, the canonical www redirect, and bridges exactly one route: `POST /api/contact`.
+- The **main app** owns authentication, application APIs, contact validation, and email delivery.
+- **PostgreSQL is private:** only the app joins `app-db`; the database has no host-published port.
+- The landing service reaches the app only through `landing-app` for the contact bridge. The host tunnel reaches only the loopback-published app and landing ports.
+- Compose files provide local, staging, and production profiles. Staging and production use separate loopback ports. The tunnel daemon, credentials, and provider-specific routing configuration are managed on the VPS and do not live in this repo.
 
 ## Request flow
 

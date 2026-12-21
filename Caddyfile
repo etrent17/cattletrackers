@@ -1,18 +1,18 @@
 # Cattle Trackers - Caddy Configuration (HISTORICAL - NOT AN ACTIVE ORIGIN)
 #
 # Caddy is no longer part of the active deployment. The active architecture is
-# Cloudflare Tunnel -> landing:8080 (landing/www) and -> app:3000 (app), with
+# Host-managed tunnel -> landing:8080 (landing/www) and -> app:3000 (app), with
 # the dedicated Express landing service (landing/) replacing the Caddy-served
 # marketing site. No active Compose profile (local, staging, production)
 # routes traffic through Caddy. This file is kept for historical reference
 # only; see docs/deployment.md ("Split deployment: landing + app").
 #
-# Cloudflare terminates public TLS (HTTPS at edge)
+# external edge terminates public TLS (HTTPS at edge)
 # Tunnel origin is HTTP to Caddy on private network (http://caddy:80)
 #
 # Security headers (Prompt 2.11):
-# - No HTTPS redirect here: Cloudflare terminates TLS, origin is HTTP.
-# - HSTS is set via Cloudflare (or the app's HSTS setting), not Caddy.
+# - No HTTPS redirect here: external edge terminates TLS, origin is HTTP.
+# - HSTS is set via external edge (or the app's HSTS setting), not Caddy.
 # - CSP allows the CDN domains used by the app (Prompt 2.12 decision: CDN
 #   assets from jsdelivr/cdnjs), matching the Helmet config in app.js.
 # - Site addresses use an explicit http:// scheme: with auto_https off, bare
@@ -21,7 +21,7 @@
 
 # Global options
 {
-    # Disable automatic HTTPS since Cloudflare handles it
+    # Disable automatic HTTPS since external edge handles it
     auto_https off
 
     # Admin API for local debugging (optional)

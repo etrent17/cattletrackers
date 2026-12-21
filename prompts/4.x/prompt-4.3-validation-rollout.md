@@ -13,7 +13,7 @@ Finish CI and documentation for the split Express architecture, then validate it
 
 - Update the existing image workflow to build and publish the landing image alongside the main app image, following current repository tag, permission, and pinning conventions. Use a landing-only build context.
 - Add a small landing-image smoke check for GET /health and the marketing page. Keep the full end-to-end suite in the existing test workflow.
-- Update the root README, deployment docs, environment examples, architecture docs, and runbooks that describe the active deployment. The target is Cloudflare Tunnel -> landing:8080 for landing/www and -> app:3000 for the app; PostgreSQL is private; Caddy is not an active origin.
+- Update the root README, deployment docs, environment examples, architecture docs, and runbooks that describe the active deployment. The target is a host-managed tunnel outside the repository routing landing/www to loopback port 8080 and app traffic to loopback port 3000; PostgreSQL is private; Caddy is not an active origin.
 - Document that landing forwards only POST /api/contact and the app owns validation and email delivery.
 - Document the client-IP trust contract and how to verify it from an external network. Do not claim IP propagation passes without evidence.
 - Document URL-safe database password generation. Do not expose any real secret in docs, workflow output, or PR text.
@@ -30,20 +30,20 @@ Run the local Compose profile and confirm:
 
 ## Staging validation
 
-- Use a separate staging tunnel token and real staging hostnames stored only in untracked .env or secret storage.
-- Configure Cloudflare Public Hostnames to HTTP landing:8080 for landing/www and HTTP app:3000 for app.
-- Keep all service host ports unpublished. Apply Cloudflare Access to non-production hostnames according to the repository's security requirements.
+- Use separate staging hostnames and loopback ports; keep the host tunnel's provider config and credentials outside the repository.
+- Configure the host tunnel outside the repository to send landing/www traffic to 127.0.0.1:8100 and app traffic to 127.0.0.1:3100.
+- Publish only the staging app/landing ports on loopback. Apply external access controls to non-production hostnames.
 - From a separate network, verify HTTPS, landing/www behavior, app health/login, contact behavior, and original client-IP propagation. Compare the observed client address to the real client address and test forged forwarding headers.
 - Record redacted commands and results. Do not include tokens, passwords, session cookies, SMTP credentials, or full .env output.
 
 ## Acceptance
 
 - CI builds and smoke-checks the landing image without exposing secrets.
-- Local checks pass, and the staging stack is healthy and reachable through the intended tunnel origins.
+- Local checks pass, and the staging stack is healthy and reachable through the intended host-managed tunnel origins.
 - Contact and client-IP checks pass or have a specific documented blocker with evidence.
 - Active deployment docs no longer instruct users to route traffic through Caddy.
 - Rollback instructions preserve data and keep the previous image/config available.
-- No production DNS/tunnel change, release tag, destructive cleanup, or production data test is performed.
+- No production DNS or external tunnel-route change, release tag, destructive cleanup, or production data test is performed.
 
 ## Verification and delivery
 

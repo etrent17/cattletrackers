@@ -101,7 +101,7 @@ function createApp(config = {}) {
   // module); style-src keeps 'unsafe-inline' because index.html still carries
   // inline <style> blocks (documented in the Caddyfile until they move to
   // external CSS). HSTS is intentionally absent: TLS terminates at
-  // Cloudflare, which sets HSTS (same reasoning as the Caddyfile).
+  // the external edge, which sets HSTS (same reasoning as the Caddyfile).
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -183,10 +183,10 @@ function createApp(config = {}) {
   // Client-IP forwarding contract (see README.md): client-supplied
   // X-Forwarded-For / X-Real-IP / CF-Connecting-IP / Forwarded headers are
   // never trusted and are not forwarded. The bridge sets X-Forwarded-For to
-  // the immediate peer address (the Cloudflare tunnel connector), matching
+  // the immediate peer address (the host-managed tunnel connector), matching
   // the current Caddy behavior (X-Forwarded-For {remote}). The app keeps
   // `trust proxy 1`. Changing the trust boundary (e.g. consuming
-  // CF-Connecting-IP behind an allowlisted tunnel hop) is a separate change;
+  // external edge client-IP metadata behind an allowlisted tunnel hop) is a separate change;
   // see landing/README.md ("Client-IP forwarding contract").
   //
   // The raw body is forwarded byte-for-byte so the app's own validation,
@@ -203,7 +203,7 @@ function createApp(config = {}) {
       const headers = {
         'Content-Type': req.headers['content-type'] || 'application/json',
         'X-Forwarded-For': req.socket.remoteAddress || '',
-        'X-Forwarded-Proto': 'http', // origin is HTTP behind the Cloudflare tunnel (Caddyfile)
+        'X-Forwarded-Proto': 'http', // origin is HTTP behind the host-managed tunnel
         'X-Forwarded-Host': hostWithoutPort(req.headers.host),
       };
       if (req.headers.origin) headers['Origin'] = req.headers.origin;

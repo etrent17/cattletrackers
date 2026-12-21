@@ -2,12 +2,11 @@
 # ${VARS} are read from .env (created once by install.sh). This file is part of
 # the repository; install.sh never rewrites it, so local edits are kept.
 #
-# Least-privilege networks (Prompt 4.2):
-#   app-db         app <-> db only. The database is reachable ONLY by the app.
-#   landing-app    landing <-> app, used by the POST /api/contact bridge.
-#   landing-tunnel landing <-> cloudflared (staging/production tunnel profiles).
-#   app-tunnel     app <-> cloudflared (staging/production tunnel profiles).
-# Neither landing nor cloudflared joins app-db, so neither can reach PostgreSQL.
+# Least-privilege networks:
+#   app-db      app <-> db only. The database is reachable ONLY by the app.
+#   landing-app landing <-> app, used by the POST /api/contact bridge.
+# Public ingress is managed by the host's tunnel process, outside this repo;
+# only loopback host ports are published for its origins.
 #
 # The landing service (landing/) is a separate Express image that serves the
 # marketing site, /health, the canonical www redirect, and a fixed-destination
@@ -17,16 +16,13 @@
 networks:
   app-db:
   landing-app:
-  landing-tunnel:
-  app-tunnel:
 
 services:
   app:
     build: .
     ports:
-      # PRODUCTION: This port mapping is REMOVED in docker-compose.prod.yml
-      # Set APP_BIND=127.0.0.1 only for host-mode Caddy (not Compose mode)
-      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-3000}:3000"
+      # Loopback only: the host-managed tunnel connects to this origin.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
     environment:
       PORT: 3000
       NODE_ENV: production
@@ -64,7 +60,6 @@ services:
     networks:
       - app-db
       - landing-app
-      - app-tunnel
     restart: unless-stopped
 
   db:
@@ -101,8 +96,7 @@ services:
       # private landing-app network, not the public APP_BASE_URL.
       CONTACT_BRIDGE_TARGET: ${CONTACT_BRIDGE_TARGET:-http://app:3000/api/contact}
     ports:
-      # Local access only (loopback). REMOVED in the staging/production
-      # tunnel profiles, where landing is reachable only via the tunnel.
+      # Loopback only: the host-managed tunnel connects to this origin.
       - "127.0.0.1:${LANDING_PORT:-3001}:8080"
     depends_on:
       app:
@@ -117,7 +111,6 @@ services:
       start_period: 10s
     networks:
       - landing-app
-      - landing-tunnel
     restart: unless-stopped
 
 volumes:
