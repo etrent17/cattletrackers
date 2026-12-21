@@ -164,7 +164,7 @@ async function sendContactEmail({ name, email, phone, farmSize, interests, messa
 router.post('/', verifyOrigin, contactLimiter, contactValidation, handleValidation, async (req, res) => {
   const { name, email, phone, farmSize, interests, message } = req.body;
   
-  // Client IP as seen by the app. Behind the Cloudflare tunnel this is the
+  // Client IP as seen by the app. Behind the host-managed tunnel this is the
   // tunnel hop's address under the current trust contract (trust proxy 1);
   // see docs/deployment.md ("Client-IP trust contract") before relying on it.
   const clientIp = req.ip || req.connection.remoteAddress;

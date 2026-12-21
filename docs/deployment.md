@@ -15,7 +15,7 @@ The script does two things:
 
 `Dockerfile`, `docker-compose.yml`, and `.dockerignore` are part of the repository. The script does not write them, so re-running it keeps local edits. Re-run it after `git pull` to rebuild and restart.
 
-The stack is the app (Node 22) plus PostgreSQL 16 with a persistent `pgdata` volume. The default host port is 3036 from `APP_PORT` in `.env`.
+The stack includes the app (Node 22), the landing service, and PostgreSQL 16 with a persistent `pgdata` volume. App and landing ports bind to loopback; PostgreSQL has no host port.
 
 ### Local changes to the stack
 
@@ -57,18 +57,18 @@ Outside Docker (`npm start`), the app also looks for a free port: if `PORT` (def
 
 ## Split deployment: landing + app (active architecture)
 
-The active deployment runs two Express services behind one Cloudflare Tunnel. **Caddy is not an active origin** — the `Caddyfile` in the repository root is kept for historical reference only, and no active Compose profile routes traffic through it:
+The active deployment runs two Express services behind a tunnel process managed on the VPS, outside this repository. The Compose stack publishes only loopback origins; it does not run or configure the tunnel process. **Caddy is not an active origin** — the root `Caddyfile` is retained for historical reference.
 
 ```
-Internet -> Cloudflare edge (TLS) -> Cloudflare Tunnel -> cloudflared
-  landing + www hostnames -> http://landing:8080   (landing service)
-  app hostname            -> http://app:3000       (main app)
+Internet -> external edge (TLS) -> host-managed tunnel process
+  landing + www -> http://127.0.0.1:8080 -> landing container
+  app hostname  -> http://127.0.0.1:3000 -> app container
 ```
 
 - **landing** (`landing/`, image `cattletrackers-landing`): serves the marketing site, `GET /health`, the canonical www -> landing 301 redirect, and a fixed-destination `POST /api/contact` bridge. It receives no database, SMTP, or session credentials.
 - **app** (repository root, image `cattletrackers`): owns authentication, all application APIs, contact-form validation, and email delivery.
-- **PostgreSQL is private:** only the app joins the `app-db` network; landing and cloudflared cannot reach the database.
-- Compose profiles: `docker-compose.yml` (local; loopback-only landing port), `docker-compose.staging.yml` (staging tunnel; no published host ports), `docker-compose.prod.yml` (production tunnel; no published host ports).
+- **PostgreSQL is private:** only the app joins `app-db`; landing has no database connection. The host tunnel reaches only the loopback-published app and landing ports.
+- Compose profiles: `docker-compose.yml` (local), `docker-compose.staging.yml` (staging), and `docker-compose.prod.yml` (production). The app and landing ports bind to loopback; PostgreSQL has no host port.
 
 ### Contact bridge contract
 
@@ -81,36 +81,35 @@ The landing service forwards exactly one route: `POST /api/contact`.
 
 ### Client-IP trust contract
 
-- The landing service does **not** trust client-supplied `X-Forwarded-For`, `X-Real-IP`, `CF-Connecting-IP`, or `Forwarded` headers: they are dropped. The bridge sets `X-Forwarded-For` to the immediate peer address (the tunnel connector).
+- The landing service does **not** trust client-supplied `X-Forwarded-For`, `X-Real-IP`, or `Forwarded` headers: they are dropped. The bridge sets `X-Forwarded-For` to the immediate peer address (the tunnel connector).
 - The app keeps `trust proxy 1` and treats the tunnel hop as its single trusted proxy.
-- Consequence (current, unremediated): for bridged contact submissions the app's `req.ip` is the tunnel connector's address, not the visitor's. The real visitor IP, when Cloudflare provides it, arrives in `CF-Connecting-IP`, which nothing consumes yet. **Do not assume original-client IP propagation works until it has been verified with evidence** (steps below); until then, treat the contact rate limiter as potentially sharing one bucket across all visitors.
+- Consequence (current, unremediated): for bridged contact submissions the app's `req.ip` is the tunnel connector's address, not the visitor's. The original visitor address may arrive in a provider-specific forwarding header, but the app does not consume that header. **Do not assume original-client IP propagation works until it has been verified with evidence** (steps below); until then, treat the contact rate limiter as potentially sharing one bucket across all visitors.
 
 Verify from an external network (a machine on a different network than the server):
 
 1. Record the real client address: `curl -s https://ifconfig.me; echo`.
 2. Submit the contact form through the landing hostname (or `curl -X POST "$LANDING/api/contact" ...`).
 3. On the server, read what the app saw: `docker compose logs app | grep "Contact form submission"`.
-4. **Pass:** the logged client IP equals the external address from step 1. **Fail:** it is an internal address (`172.16.x.x`, `10.x.x.x`, `127.0.0.1`) or differs from the `cf-connecting-ip` value.
+4. **Pass:** the logged client IP equals the external address from step 1. **Fail:** it is an internal address (`172.16.x.x`, `10.x.x.x`, `127.0.0.1`) or differs from the external client address.
 5. Forged-header test: repeat step 2 with `-H "X-Forwarded-For: 1.2.3.4"` and `-H "CF-Connecting-IP: 1.2.3.4"`. The logged IP must not change to the forged value.
 
 Record the redacted commands and results (no tokens, passwords, cookies, or SMTP credentials). See `TUNNEL-VALIDATION-RUNBOOK.md` for the full staging procedure.
 
 ### Staging
 
-Staging runs the same stack behind a **separate** Cloudflare Tunnel so it can be validated before any production DNS or route change.
+Run the same stack with separate loopback ports and a staging tunnel configuration managed on the VPS:
 
-1. Create a separate staging tunnel in Cloudflare Zero Trust and copy its token.
-2. Create an untracked `.env.staging` (copy `.env.example`) holding `STAGING_CLOUDFLARE_TUNNEL_TOKEN`, the staging `LANDING_DOMAIN`, `LANDING_WWW_DOMAIN`, `APP_DOMAIN`, `APP_BASE_URL`, and SMTP credentials for the contact test. Never commit it; store secrets only in the untracked file or secret storage.
-3. In the staging tunnel's Public Hostnames, set Type = HTTP and route the staging landing and www hostnames to `http://landing:8080` and the staging app hostname to `http://app:3000`.
-4. Start the stack — this profile publishes no host ports:
+1. Create an untracked `.env.staging` from `.env.example`. Set `APP_BIND=127.0.0.1`, `APP_PORT=3100`, `LANDING_PORT=8100`, staging hostnames, `APP_BASE_URL`, and SMTP credentials for contact testing. Keep all credentials out of Git.
+2. Configure the host tunnel process outside this repository so the staging landing/www names route to `http://127.0.0.1:8100` and the staging app name routes to `http://127.0.0.1:3100`.
+3. Apply the appropriate access controls to the staging hostnames in the external edge/tunnel configuration.
+4. Start the stack:
 
-   ```
+   ```sh
    docker compose --env-file .env.staging \
      -f docker-compose.yml -f docker-compose.staging.yml up -d --build
    ```
 
-5. Apply Cloudflare Access to the non-production hostnames per the repository's security requirements.
-6. Validate per `TUNNEL-VALIDATION-RUNBOOK.md`: HTTPS, landing/www behavior, app health/login, contact behavior, and original-client IP propagation from a separate network, including the forged-header test.
+5. Validate HTTPS, landing/www behavior, app health and login, contact behavior, and client-IP handling from a separate network. The tunnel token and provider-specific configuration stay on the VPS, outside this repo. See `TUNNEL-VALIDATION-RUNBOOK.md`.
 
 ### Deployment and rollback
 
@@ -120,7 +119,7 @@ Staging runs the same stack behind a **separate** Cloudflare Tunnel so it can be
 2. Tag the current images so they stay pullable as a known-good fallback, e.g. `docker tag ghcr.io/etrent17/cattletrackers:latest cattletrackers:rollback` (and the same for `cattletrackers-landing`), or note their digests.
 3. Take a database backup: `scripts/backup.sh`.
 
-**Deploy:** `git pull`, then `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` (or the staging command above). Compose recreates only the containers whose configuration changed; the `pgdata` volume is untouched.
+**Deploy:** `git pull`, then `docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d --build` (or the staging command above). Compose recreates only the containers whose configuration changed; the `pgdata` volume is untouched.
 
 **Rollback (preserves data):**
 
@@ -161,56 +160,18 @@ Generate `DB_PASSWORD` with `openssl rand -hex 24`. Hex output is always URL-saf
 | `DEMO_MODE` | No | `false` | Enable demo button |
 | `ALLOW_OPEN_SIGNUP` | No | `false` | Allow public registration |
 
-### HTTPS/Security (Enable ONLY behind HTTPS)
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `COOKIE_SECURE` | No | `false` | Secure session cookies |
-| `HSTS` | No | `false` | Enable HSTS header |
-| `HSTS_MAX_AGE` | No | `31536000` | HSTS max age (seconds) |
+### HTTPS
 
-### Docker Compose Settings
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `APP_PORT` | No | `3036` | Host port (local dev only) |
-| `APP_BIND` | No | `0.0.0.0` | Host bind address (local dev only) |
+The app and landing services speak plain HTTP on loopback-only host ports. The external edge terminates public TLS, and the tunnel process managed on the VPS forwards traffic to those local origins. Set `COOKIE_SECURE=true` for HTTPS deployments. Configure HSTS at the public edge or set the app's HSTS options after confirming the HTTPS path.
 
-### Cloudflare Tunnel (Production)
-| Variable | Required | Description |
-|---|---|---|
-| `CLOUDFLARE_TUNNEL_TOKEN` | Yes (prod) | Tunnel token from Cloudflare Zero Trust |
+### Host-managed tunnel
 
-### Production Domains (for Cloudflare Tunnel)
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `LANDING_DOMAIN` | Yes | `example.com` | Public landing domain |
-| `LANDING_WWW_DOMAIN` | Yes | `www.example.com` | WWW redirect domain |
-| `APP_DOMAIN` | Yes | `app.example.com` | Authenticated app domain |
+The tunnel daemon, its credentials, and provider-specific route configuration are maintained on the VPS and are not stored in this repository. Configure the external routes to:
 
-### Backup Settings
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `BACKUP_KEEP` | No | `14` | Number of backups to retain |
-| `BACKUP_DIR` | No | `./backups` | Backup directory path |
+1. Landing and www hostnames -> `http://127.0.0.1:8080`
+2. App hostname -> `http://127.0.0.1:3000`
 
-## HTTPS
-
-The app and landing services speak plain HTTP. TLS is terminated at the Cloudflare edge.
-
-### Cloudflare Tunnel (recommended)
-
-Traffic is routed through a Cloudflare Tunnel. The tunnel connector (running in a container or on the host) connects to Cloudflare and exposes the services:
-
-1. **Landing/WWW:** Cloudflare Public Hostname `example.com` (and `www.example.com` via redirect) points to `http://landing:8080`.
-2. **App:** Cloudflare Public Hostname `app.example.com` points to `http://app:3000`.
-
-The services are not reachable from the public internet except through the tunnel.
-
-### Important: Security and Trust
-
-- **TLS Termination:** Since TLS terminates at the Cloudflare edge, the connection from Cloudflare to your tunnel connector is encrypted. The connection from the connector to your containers is plain HTTP.
-- **Client-IP Trust:** The tunnel connector sets `X-Forwarded-For` to its own address (the connector itself). The app uses `trust proxy 1` to correctly identify the tunnel as the single trusted proxy.
-- **Secure Cookies:** Even though the internal connection is HTTP, the app knows it is behind a secure edge because Cloudflare sets the `X-Forwarded-Proto: https` header. The app uses this to send `Secure` cookies.
-- **HSTS:** HSTS is managed by Cloudflare, not by the local services.
+Use separate loopback ports for staging as described above. The database has no published host port.
 
 ## Health checks
 

@@ -47,7 +47,7 @@ one manual header, on every response including bridged `/api/contact` ones
 - `Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()`
 - `X-Frame-Options: DENY`
 
-HSTS is intentionally absent: TLS terminates at Cloudflare, which sets HSTS
+HSTS is intentionally absent: TLS terminates at the external edge, which sets HSTS
 (same reasoning as the Caddyfile).
 
 ## Host handling and the www redirect
@@ -62,7 +62,7 @@ HSTS is intentionally absent: TLS terminates at Cloudflare, which sets HSTS
 
 ## Client-IP forwarding contract
 
-The landing service sits behind the Cloudflare tunnel (cloudflared). It does
+The landing service is reached through the tunnel process managed on the VPS, outside this repository. It does
 **not** trust client-supplied `X-Forwarded-For`, `X-Real-IP`,
 `CF-Connecting-IP`, or `Forwarded` headers: those are dropped, and the bridge
 sets `X-Forwarded-For` to the immediate peer address (the tunnel connector),
@@ -80,7 +80,7 @@ of preference:
 1. Route the app hostname directly through the tunnel (already the Phase 4
    target) and let the app read `CF-Connecting-IP` from the tunnel hop, or
 2. Have the landing service accept `CF-Connecting-IP` only when the immediate
-   peer is an allowlisted cloudflared address (new config, e.g.
+   peer is an allowlisted host-tunnel address (new config, e.g.
    `TRUSTED_PROXY_IPS`), and document the change here.
 
 Do not claim IP propagation passes without evidence; verify per
@@ -118,5 +118,5 @@ APP_BASE_URL=https://app.example.com node landing/server.js
 
 Compose integration (least-privilege networks, tunnel routing, health checks)
 landed in Prompt 4.2: see `docker-compose.yml` and the staging/production
-profiles. The active deployment is Cloudflare Tunnel -> `landing:8080` (landing
+profiles. The active deployment routes the host-managed tunnel to loopback port `8080` (landing
 and www) and -> `app:3000` (app); Caddy is not an active origin.

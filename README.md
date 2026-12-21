@@ -18,7 +18,7 @@ Cattle Trackers is a livestock management web application: an Express server, a 
 - User management for admins (add, remove, change roles), and a settings page with password change
 - Offline use for cattle records: the herd stays visible without a connection, cattle can be added, edited and deleted, and the changes sync when the connection returns (see the user guide, "Working offline")
 - A Docker-based installer
-- A public marketing landing site with a contact form, plus a production deployment configuration that serves the landing site and the app on separate hostnames behind a Cloudflare Tunnel (see "Production landing deployment status" below)
+- A public marketing landing site with a contact form, plus a production deployment configuration that serves the landing site and the app on separate hostnames behind a host-managed tunnel (see "Production landing deployment status" below)
 - Automated tests (unit, API, and a browser smoke test) that also run on GitHub for every push and pull request
 
 ## What does not exist yet
@@ -29,24 +29,23 @@ Cattle Trackers is a livestock management web application: an Express server, a 
 
 ## Production landing deployment status
 
-Status of the [production landing container plan](plan/2026-12-08/landing-container-production-plan.md) as of 2026-12-19. Active architecture: Cloudflare Tunnel → landing:8080 (for landing/www) and → app:3000 (for the app), with PostgreSQL kept private. Caddy is no longer an active origin (the root `Caddyfile` is historical reference only). Domains: `example.com` (landing), `www.example.com` (redirects to the canonical landing domain), `app.example.com` (authenticated app).
+The active architecture uses a tunnel process managed on the VPS, outside this repository. The repository contains the app and landing containers and publishes their origins on loopback only: landing/www -> `127.0.0.1:8080`, app -> `127.0.0.1:3000`. PostgreSQL has no host-published port. Caddy is not active.
 
 ### Accomplished
 
-- Landing service (Prompt 4.1, PR #52): dedicated Express container handles the marketing site, `GET /health`, the canonical `www` redirect, and a fixed-destination POST `/api/contact` bridge to the app. It receives no database, SMTP, or session credentials. See [landing/README.md](landing/README.md).
-- App service: the main Express app owns all validation, email delivery, and authenticated APIs. The landing hostname exposes no app auth routes.
-- Compose and network isolation (Prompt 4.2, PRs #53/#54): least-privilege networks (`app-db`, `landing-app`, `landing-tunnel`, `app-tunnel`), local/staging/production profiles, no published host ports in the tunnel profiles, and the database reachable only by the app.
-- CI (Prompt 4.3): the image workflow builds, smoke-tests, and publishes both images (`cattletrackers` and `cattletrackers-landing`); the landing image smoke check covers `GET /health` and the marketing page; the landing unit tests run in the Tests workflow alongside the full end-to-end suite.
-- Documentation (Prompt 4.3): deployment docs describe the active tunnel deployment, the contact-bridge contract, the client-IP trust contract and how to verify it, URL-safe database password generation, and deployment/rollback notes that preserve database volumes and keep the previous known-good images until staging is accepted.
-- Landing contact form: external JavaScript, server-side validation, field length limits, rate limiting plus honeypot, explicit response codes, and success shown only after backend confirmation; covered by automated API tests and CI.
-- Placeholder marketing content replaced; CDN assets kept with SRI.
+- Dedicated Express landing container serves the marketing site, health endpoint, canonical www redirect, and a fixed-destination POST `/api/contact` bridge.
+- The app owns validation, email delivery, authenticated APIs, and application UI. The landing hostname exposes no app auth routes.
+- Compose defines least-privilege app/database and landing/app networks. The external host tunnel can reach only the loopback-published app and landing ports.
+- CI builds, smoke-tests, and publishes both images (`cattletrackers` and `cattletrackers-landing`); tests cover the landing service and app.
+- Deployment docs describe the host-managed tunnel boundary, loopback origin ports, contact bridge, client-IP trust limits, and rollback that preserves PostgreSQL data.
 
-### Still todo
+### Still to do before production cutover
 
-- Live staging validation on the VPS with a separate staging tunnel token and real staging hostnames (`TUNNEL-VALIDATION-RUNBOOK.md`, updated for the Phase 4 architecture). Not performed by the agent: no tunnel token or staging hostnames were available. In particular, original-client IP propagation must be verified from an external network (and forged forwarding headers tested) before any claim that it works; under the current trust contract the app sees the tunnel connector's address for bridged contact submissions.
-- Decide whether production Cloudflare Tunnel should keep publishing `80/443` on the host (it currently allows bypassing Cloudflare) — required before cutover.
-- Production cutover (separate explicit owner decision): backups, inventory (image digests, volumes, networks, DNS, tunnel routes), rollback drill, DNS/Tunnel cutover, monitoring, and documentation updates.
-- Merge the integration branch `prompt/3.1-local-validation` back into `main` (it carries the 3.1/3.2 work and the e2e app-ready race fixes, PRs #50/#51, and is one commit behind main).
+- Validate a staging deployment on the VPS with separate loopback ports and hostnames. Confirm HTTPS, landing/www behavior, app health/login, and contact delivery.
+- Verify original-client IP handling externally, including forged forwarding-header tests. Until verified, contact rate limiting may share a bucket across visitors.
+- Record backups, image digests, volumes and current configuration, and rehearse rollback before production cutover.
+
+The tunnel daemon, credentials, provider-specific configuration, and public hostname routes are maintained on the VPS and are not stored in this repository.
 
 ## Quick start
 
@@ -76,7 +75,7 @@ npm test
 | `npm run test:api` | API tests only (`test/api/`) | PostgreSQL |
 | `npm run test:e2e` | Browser tests (`e2e/`, one file at a time): the smoke test (set up, sign in, add a cow, see it on the dashboard and list, delete it) and one file per feature, such as `calving.e2e.js`, `finance.e2e.js`, `settings.e2e.js` and `users.e2e.js` | PostgreSQL, Chromium |
 
-Before the first `npm run test:e2e`, install the browser once with `npx playwright install chromium` (add `--with-deps` on a fresh Linux machine). The offline test (`e2e/offline.e2e.js`) also needs the `openssl` command: it runs the real service worker against a local HTTPS server that stands in for the CDNs (`e2e/helpers/cdn.js`).
+Before the first `npm run test:e2e`, install the browser once with `npx playwright install chromium` (add `--with-deps` on a fresh Linux machine). The offline test (`e2e/offline.e2e.js`) also needs the `openssl` command: it runs the real service worker against a local HTTPS server that stands in for the external CDNs (`e2e/helpers/cdn.js`).
 
 How it fits together:
 
