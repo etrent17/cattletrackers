@@ -12,7 +12,6 @@ const contactLimiter = rateLimit({
   limit: 10, // 10 requests per hour per IP
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => req.ip, // Uses trust proxy IP
   handler: (req, res) => {
     res.status(429).json({
       success: false,
