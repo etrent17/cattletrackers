@@ -1,7 +1,6 @@
 # Production Compose override. The host-managed tunnel process is installed and
-# configured outside this repository. It must route:
-#   <LANDING_DOMAIN>, <LANDING_WWW_DOMAIN> -> http://127.0.0.1:8080
-#   <APP_DOMAIN>                           -> http://127.0.0.1:3000
+# configured outside this repository. It must route the public app hostname
+# to http://127.0.0.1:3000, and the landing hostnames to http://127.0.0.1:8080.
 #
 # Set APP_BIND=127.0.0.1, APP_PORT=3000 and LANDING_PORT=8080 in the
 # untracked .env.production file. PostgreSQL has no published host port.

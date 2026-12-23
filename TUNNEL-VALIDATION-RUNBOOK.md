@@ -23,7 +23,6 @@ Create an untracked `.env.staging` from `.env.example`. Set:
 | `LANDING_PORT` | `8100` |
 | `LANDING_DOMAIN` | Your staging landing hostname |
 | `LANDING_WWW_DOMAIN` | Your staging www hostname |
-| `APP_DOMAIN` | Your staging app hostname |
 | `APP_BASE_URL` | The public HTTPS origin for the staging app |
 | `SESSION_SECRET` | Generate with `openssl rand -base64 32` |
 | `DB_PASSWORD` | Generate with `openssl rand -hex 24` |
