@@ -185,8 +185,8 @@ describe('static marketing assets', () => {
   test('serves index.html with the app CTA built from the validated config', async () => {
     const res = await request(app).get('/').set('Host', LANDING).expect(200);
     assert.match(res.headers['content-type'], /text\/html/);
-    assert.ok(res.text.includes(`href="${APP_BASE}/login.html?demo=true"`));
     assert.ok(res.text.includes(`href="${APP_BASE}/login.html"`));
+    assert.ok(!res.text.includes('?demo=true'));
     assert.ok(!res.text.includes('__APP_BASE_URL__'));
     assert.ok(!res.text.includes('app.example.com'));
   });
