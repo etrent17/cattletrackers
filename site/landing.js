@@ -4,6 +4,11 @@ const $ = (id) => document.getElementById(id);
 
 async function fetchAuthStatus() {
   const res = await fetch('/api/auth/status', { credentials: 'same-origin' });
+  // The dedicated landing service does not proxy the app's auth API (see
+  // landing/server.js). A 404 here means this page is served on the marketing
+  // domain, where the demo block is unavailable: skip silently instead of
+  // logging an error on every visit.
+  if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Status request failed (${res.status})`);
   return res.json();
 }
@@ -48,13 +53,14 @@ function handleDemoExpired() {
 async function initLandingPage() {
   try {
     const status = await fetchAuthStatus();
+    if (!status) return; // marketing domain: no app API here, nothing to do
 
     // A fresh installation has no admin yet: the setup form lives on the login page.
     if (status.setupRequired) return window.location.replace('/login.html');
     // Signed in: the server serves the app at /.
     if (status.authenticated) return window.location.replace('/');
 
-    if (status.demoEnabled) {
+    if (status.demoEnabled && $('demo-container')) {
       $('demo-container').classList.remove('d-none');
       startDemoTimer();
     }
@@ -168,23 +174,6 @@ function showAlert(type, message) {
   contactForm.prepend(alert);
 }
 
-// Public stats for the landing page (moved out of an inline script so the
-// Content-Security-Policy does not need 'unsafe-inline' for scripts).
-async function loadPublicStats() {
-  try {
-    const res = await fetch('/api/public/stats');
-    if (!res.ok) throw new Error(`Stats request failed (${res.status})`);
-    const d = await res.json();
-    $('stat-farms').textContent = d.farms.toLocaleString() + '+';
-    $('stat-cattle').textContent = d.cattle.toLocaleString() + '+';
-    if (d.uptime) $('stat-uptime').textContent = d.uptime + '%';
-  } catch (error) {
-    console.error('Public stats fetch failed:', error);
-    $('stat-farms').textContent = '—';
-    $('stat-cattle').textContent = '—';
-    $('stat-uptime').textContent = '—';
-  }
-}
 
 // Footer copyright year (moved out of an inline script for the same reason).
 function setCopyrightYear() {
@@ -192,6 +181,5 @@ function setCopyrightYear() {
   if (el) el.textContent = new Date().getFullYear();
 }
 
-initLandingPage();
-loadPublicStats();
 setCopyrightYear();
+initLandingPage();
