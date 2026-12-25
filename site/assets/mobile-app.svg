@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Cattle Trackers mobile app showing vaccination and calving alerts, pasture head counts, and offline sync status">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef4ee"/>
+      <stop offset="1" stop-color="#dce8dc"/>
+    </linearGradient>
+    <filter id="floatShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#1a3a1c" flood-opacity="0.16"/>
+    </filter>
+    <clipPath id="screenClip">
+      <rect x="262" y="92" width="276" height="616" rx="26"/>
+    </clipPath>
+  </defs>
+
+  <!-- Backdrop -->
+  <rect width="800" height="800" fill="url(#bgGrad)"/>
+  <circle cx="90" cy="640" r="130" fill="#4a7c45" opacity="0.08"/>
+  <circle cx="720" cy="140" r="150" fill="#2c5f2d" opacity="0.07"/>
+
+  <!-- Phone -->
+  <rect x="250" y="80" width="300" height="640" rx="38" fill="#111827" filter="url(#floatShadow)"/>
+  <rect x="262" y="92" width="276" height="616" rx="26" fill="#ffffff"/>
+  <rect x="368" y="100" width="64" height="12" rx="6" fill="#111827"/>
+
+  <g clip-path="url(#screenClip)">
+    <!-- App header -->
+    <rect x="262" y="92" width="276" height="66" fill="#2c5f2d"/>
+    <text x="282" y="131" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#ffffff">Cattle Trackers</text>
+    <g stroke="#ffffff" stroke-width="2" stroke-linecap="round">
+      <line x1="502" y1="116" x2="518" y2="116"/>
+      <line x1="502" y1="123" x2="518" y2="123"/>
+      <line x1="502" y1="130" x2="518" y2="130"/>
+    </g>
+
+    <!-- Greeting -->
+    <text x="282" y="190" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Good morning, Dana</text>
+    <text x="282" y="208" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6b7280">1,248 head across 3 pastures</text>
+
+    <!-- Alert: vaccination -->
+    <rect x="282" y="224" width="236" height="62" rx="10" fill="#fff7e6" stroke="#f0ad4e"/>
+    <circle cx="304" cy="248" r="10" fill="#f0ad4e"/>
+    <text x="304" y="252" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">!</text>
+    <text x="322" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#92400e">Vaccination due</text>
+    <text x="322" y="266" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#b45309">#A-0533 · tomorrow morning</text>
+
+    <!-- Alert: calving -->
+    <rect x="282" y="298" width="236" height="62" rx="10" fill="#ecf7ec" stroke="#4a7c45"/>
+    <circle cx="304" cy="322" r="10" fill="#4a7c45"/>
+    <path d="M299 322 l4 4 l7 -8" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="322" y="322" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#14532d">Calving confirmed</text>
+    <text x="322" y="340" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#166534">#A-1042 · heifer, 41 kg</text>
+
+    <!-- Pastures -->
+    <text x="282" y="396" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#111827">Pastures</text>
+    <g font-family="Segoe UI, Arial, sans-serif">
+      <text x="282" y="422" font-size="11" fill="#374151">North pasture</text>
+      <text x="518" y="422" font-size="11" fill="#6b7280" text-anchor="end">512 head</text>
+      <rect x="282" y="430" width="236" height="6" rx="3" fill="#e5e7eb"/>
+      <rect x="282" y="430" width="165" height="6" rx="3" fill="#4a7c45"/>
+
+      <text x="282" y="462" font-size="11" fill="#374151">River pasture</text>
+      <text x="518" y="462" font-size="11" fill="#6b7280" text-anchor="end">436 head</text>
+      <rect x="282" y="470" width="236" height="6" rx="3" fill="#e5e7eb"/>
+      <rect x="282" y="470" width="137" height="6" rx="3" fill="#4a7c45"/>
+
+      <text x="282" y="502" font-size="11" fill="#374151">Home pasture</text>
+      <text x="518" y="502" font-size="11" fill="#6b7280" text-anchor="end">300 head</text>
+      <rect x="282" y="510" width="236" height="6" rx="3" fill="#e5e7eb"/>
+      <rect x="282" y="510" width="94" height="6" rx="3" fill="#4a7c45"/>
+    </g>
+
+    <!-- Today's tasks -->
+    <text x="282" y="552" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#111827">Today's tasks</text>
+    <rect x="282" y="562" width="236" height="30" rx="8" fill="#f9fafb" stroke="#e5e7eb"/>
+    <circle cx="298" cy="577" r="6" fill="none" stroke="#4a7c45" stroke-width="1.5"/>
+    <text x="312" y="581" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#374151">Round up 4 head from River pasture</text>
+
+    <!-- Bottom nav -->
+    <rect x="262" y="648" width="276" height="60" fill="#f9fafb"/>
+    <line x1="262" y1="648" x2="538" y2="648" stroke="#e5e7eb"/>
+    <g font-family="Segoe UI, Arial, sans-serif" font-size="9" text-anchor="middle">
+      <circle cx="300" cy="670" r="6" fill="#2c5f2d"/>
+      <text x="300" y="692" fill="#2c5f2d" font-weight="700">Herd</text>
+      <circle cx="372" cy="670" r="6" fill="#9ca3af"/>
+      <text x="372" y="692" fill="#6b7280">Map</text>
+      <circle cx="444" cy="670" r="6" fill="#9ca3af"/>
+      <text x="444" y="692" fill="#6b7280">Tasks</text>
+      <circle cx="510" cy="670" r="6" fill="#9ca3af"/>
+      <text x="510" y="692" fill="#6b7280">More</text>
+    </g>
+  </g>
+
+  <!-- Floating card: offline sync -->
+  <g filter="url(#floatShadow)">
+    <rect x="52" y="196" width="182" height="86" rx="12" fill="#ffffff"/>
+  </g>
+  <circle cx="78" cy="224" r="11" fill="#dcfce7"/>
+  <path d="M73 224 l4 4 l7 -8" stroke="#16a34a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="98" y="222" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#111827">Offline sync</text>
+  <text x="98" y="238" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6b7280">Works without signal</text>
+  <text x="68" y="264" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#16a34a" font-weight="600">3 changes synced automatically</text>
+
+  <!-- Floating card: weight insight -->
+  <g filter="url(#floatShadow)">
+    <rect x="566" y="428" width="186" height="104" rx="12" fill="#ffffff"/>
+  </g>
+  <text x="582" y="454" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6b7280">Herd avg weight</text>
+  <text x="582" y="478" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#16a34a">+1.8 kg / week</text>
+  <polyline points="582,512 602,506 622,508 642,498 662,492 682,494 702,484 722,478" fill="none" stroke="#4a7c45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="722" cy="478" r="3.5" fill="#2c5f2d"/>
+
+  <!-- Floating chip: synced -->
+  <g filter="url(#floatShadow)">
+    <rect x="580" y="180" width="150" height="36" rx="18" fill="#ffffff"/>
+  </g>
+  <circle cx="600" cy="198" r="5" fill="#22c55e"/>
+  <text x="612" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#374151">Synced 2 min ago</text>
+</svg>

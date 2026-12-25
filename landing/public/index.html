@@ -15,6 +15,16 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
   <link rel="stylesheet" href="/styles.css">
   <style>
+    /* Anchor targets must clear the sticky navbar when jumped to, otherwise
+       section headings land hidden underneath it. */
+    section[id] {
+      scroll-margin-top: 76px;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      html {
+        scroll-behavior: smooth;
+      }
+    }
     .hero-section {
       background: linear-gradient(135deg, #2c5f2d 0%, #4a7c45 100%);
       color: white;
@@ -52,10 +62,6 @@
     .benefit-icon {
       font-size: 3rem;
       margin-bottom: 20px;
-      color: #2c5f2d;
-    }
-      font-size: 3rem;
-      font-weight: bold;
       color: #2c5f2d;
     }
     .testimonials-section {
@@ -107,7 +113,7 @@
             <i class="fas fa-clock me-2"></i>Your demo has expired! Ready to take the next step?
           </div>
           <div class="d-flex gap-3 flex-wrap">
-            <a id="demo-btn" href="__APP_BASE_URL__/login.html?demo=true" class="btn btn-light btn-lg cta-button fw-bold">
+            <a id="demo-btn" href="__APP_BASE_URL__/login.html" class="btn btn-light btn-lg cta-button fw-bold">
               <i class="fas fa-play me-2"></i>Start Free Demo
             </a>
             <a href="#contact" class="btn btn-outline-light btn-lg cta-button fw-bold">
@@ -117,8 +123,8 @@
           <p class="mt-3 small opacity-75"><i class="fas fa-shield-alt me-1"></i>No credit card required • 5-minute trial • Full feature access</p>
         </div>
         <div class="col-lg-5 text-center">
-          <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'%3E%3Crect fill='%234a7c45' width='400' height='300'/%3E%3Ctext fill='white' font-family='Arial' font-size='40' x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3ECattle Trackers Demo%3C/text%3E%3C/svg%3E"
-               alt="Cattle Management Dashboard Preview" class="img-fluid rounded-3 shadow-lg" style="max-height: 350px;">
+          <img src="/assets/hero-dashboard.svg"
+               alt="Cattle Trackers herd dashboard showing total head count, average weight, calving alerts, a recent activity table, and a herd weight trend chart" class="img-fluid rounded-3 shadow-lg" style="max-height: 350px;">
         </div>
       </div>
     </div>
@@ -230,8 +236,8 @@
           </ul>
         </div>
         <div class="col-lg-6">
-          <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect fill='%234a7c45' width='400' height='400'/%3E%3Ctext fill='white' font-family='Arial' font-size='50' x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EIncrease Efficiency%3C/text%3E%3C/svg%3E"
-               alt="Efficiency Benefits" class="img-fluid rounded-3 shadow">
+          <img src="/assets/mobile-app.svg"
+               alt="Cattle Trackers mobile app showing vaccination and calving alerts, pasture head counts, and offline sync status" class="img-fluid rounded-3 shadow">
         </div>
       </div>
     </div>

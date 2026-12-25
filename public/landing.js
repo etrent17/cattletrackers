@@ -150,4 +150,11 @@ function showAlert(type, message) {
   contactForm.prepend(alert);
 }
 
+// Footer copyright year (kept in sync with site/landing.js).
+function setCopyrightYear() {
+  const el = $('copyright-year');
+  if (el) el.textContent = new Date().getFullYear();
+}
+
+setCopyrightYear();
 initLandingPage();
