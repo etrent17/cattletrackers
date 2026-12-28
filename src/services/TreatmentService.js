@@ -105,7 +105,7 @@ export function summarizeDue(due, today = todayISO()) {
   return { overdue, upcoming, later, scheduled: overdue.length + upcoming.length };
 }
 
-// True while an animal's meat/milk withdrawal period is running: its latest withdrawal date
+// True while an animal's withdrawal period is running: its latest withdrawal date
 // (cattle.withdrawalUntil) is today or later. The last day itself still counts.
 export function inWithdrawal(cow, today = todayISO()) {
   return Boolean(cow && parseLocalDate(cow.withdrawalUntil) && cow.withdrawalUntil >= today);

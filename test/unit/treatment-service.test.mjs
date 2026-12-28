@@ -21,9 +21,9 @@ const EARLY = new Date(2026, 5, 15, 0, 5, 0);
 const LATE = new Date(2026, 5, 15, 23, 55, 0);
 
 const LIST = [
-  { id: '1', cattleId: 'a', cattleTag: 'CT-001', cattleName: 'Daisy Holstein', type: 'vaccination', product: 'Bovi-Shield', givenBy: 'Dr. Patel', notes: 'Annual booster', dateGiven: '2026-06-01' },
-  { id: '2', cattleId: 'b', cattleTag: 'CT-002', cattleName: 'Bessie Jersey', type: 'treatment', product: 'Penicillin', givenBy: 'Sam', notes: '', dateGiven: '2026-05-01' },
-  { id: '3', cattleId: 'a', cattleTag: 'CT-001', cattleName: 'Daisy Holstein', type: 'vet_visit', product: '', givenBy: '', notes: 'Lameness exam', dateGiven: '2026-04-01' },
+  { id: '1', cattleId: 'a', cattleTag: 'CT-001', cattleName: 'Daisy Angus', type: 'vaccination', product: 'Bovi-Shield', givenBy: 'Dr. Patel', notes: 'Annual booster', dateGiven: '2026-06-01' },
+  { id: '2', cattleId: 'b', cattleTag: 'CT-002', cattleName: 'Bessie Simmental', type: 'treatment', product: 'Penicillin', givenBy: 'Sam', notes: '', dateGiven: '2026-05-01' },
+  { id: '3', cattleId: 'a', cattleTag: 'CT-001', cattleName: 'Daisy Angus', type: 'vet_visit', product: '', givenBy: '', notes: 'Lameness exam', dateGiven: '2026-04-01' },
 ];
 const ids = (list) => list.map((t) => t.id);
 

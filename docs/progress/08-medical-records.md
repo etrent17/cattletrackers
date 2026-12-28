@@ -1,5 +1,7 @@
 # 08 · Medical records
 
+> **Note (2026-12-28):** The product focus moved to beef cattle producers. Dairy and milk references were removed from the app, docs and demo data on branch `focus/remove-dairy-focus`. This historical log is kept as originally written.
+
 | Branch | Phase | Status | Owner | Depends on |
 |---|---|---|---|---|
 | `feature/medical-records` | 2 | In review | agent | 07 (pattern) |

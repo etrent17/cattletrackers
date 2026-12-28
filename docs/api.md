@@ -88,7 +88,7 @@ Income and expense records. Every route only sees the signed-in user's transacti
 | PUT | `/:id` | Replaces a transaction (fields left out are cleared); 404 if not yours |
 | DELETE | `/:id` | Deletes a transaction; 404 if not yours |
 
-Fields: `date` (required, `YYYY-MM-DD`, a real calendar date), `kind` (`income` or `expense`), `category` (required, 1 to 50 characters after trimming; the app suggests Feed, Vet and medicine, Breeding, Equipment, Labour, Sale of animals, Milk, Other), `amount` (required, greater than 0, at most 10 digits before the point and 2 after; a string such as `"125.50"` or a JSON number), `cattleId` (optional, the id of one of **your** animals; anything else returns 400 `Unknown animal`), `description` (max 500).
+Fields: `date` (required, `YYYY-MM-DD`, a real calendar date), `kind` (`income` or `expense`), `category` (required, 1 to 50 characters after trimming; the app suggests Feed, Vet and medicine, Breeding, Equipment, Labour, Private sale, Sale to meat packer, Sale of cull cows, Other), `amount` (required, greater than 0, at most 10 digits before the point and 2 after; a string such as `"125.50"` or a JSON number), `cattleId` (optional, the id of one of **your** animals; anything else returns 400 `Unknown animal`), `description` (max 500).
 
 **Amounts are strings.** Responses return every amount and total as a decimal string with two decimals (`"1234.50"`, `"-0.30"`), exactly as PostgreSQL's `NUMERIC` holds it. Parse them as decimals or whole cents, not by adding JavaScript numbers. The amount is always positive; `kind` gives the direction.
 
@@ -103,7 +103,7 @@ A transaction in a response also has `id`, `cattleTagNumber` and `cattleName` (t
   "from": "2026-01-01", "to": "2026-03-31", "count": 5,
   "income": "1710.40", "expenses": "200.00", "net": "1510.40",
   "herdSize": 3, "costPerHead": "66.67",
-  "byCategory": [{ "kind": "income", "category": "Sale of animals", "total": "1500.00", "count": 1 }],
+  "byCategory": [{ "kind": "income", "category": "Sale to meat packer", "total": "1500.00", "count": 1 }],
   "byMonth": [{ "month": "2026-02", "income": "1500.00", "expenses": "100.00", "net": "1400.00" }]
 }
 ```

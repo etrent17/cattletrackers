@@ -16,7 +16,7 @@ export const treatmentTitle = (t) => t.product || typeLabel(t.type);
 // A red badge for an animal whose withdrawal period is running, or "" when there is none.
 export function withdrawalBadge(cow, today = todayISO()) {
   if (!inWithdrawal(cow, today)) return "";
-  return `<span class="badge bg-danger badge-withdrawal" title="Meat and milk withdrawal period: do not sell or use until after this date"><i class="fas fa-ban me-1"></i>Withdrawal until ${escapeHtml(cow.withdrawalUntil)}</span>`;
+  return `<span class="badge bg-danger badge-withdrawal" title="Withdrawal period: do not sell or use until after this date"><i class="fas fa-ban me-1"></i>Withdrawal until ${escapeHtml(cow.withdrawalUntil)}</span>`;
 }
 
 function dueBadge(nextDueDate, today) {

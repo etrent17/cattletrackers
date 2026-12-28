@@ -50,8 +50,8 @@ describe('breeding records in the browser', () => {
         [user.id, tag, name, gender]
       )).rows[0].id;
     ids = {
-      daisy: await insert('DAISY-1', 'Daisy Holstein', 'female'),
-      old: await insert('OLD-1', 'Bessie Jersey', 'female'),
+      daisy: await insert('DAISY-1', 'Daisy Angus', 'female'),
+      old: await insert('OLD-1', 'Bessie Simmental', 'female'),
       xss: await insert('XSS-1', '<img src=x onerror="window.__xss=1">', 'female'),
       bull: await insert('BULL-1', 'Maximus', 'male'),
     };
@@ -70,7 +70,7 @@ describe('breeding records in the browser', () => {
     await needsRows().first().waitFor();
     assert.equal(await needsRows().count(), 1);
     const text = await needsRows().first().innerText();
-    assert.match(text, /OLD-1[\s\S]*Bessie Jersey/);
+    assert.match(text, /OLD-1[\s\S]*Bessie Simmental/);
     assert.ok(text.includes(`Bred ${localDay(-40)} to ABS 29JE4012`), text);
     assert.ok(text.includes('40 days since breeding'), text);
     assert.match(await page.locator('#breeding-needs-help').innerText(), /more than 35 days/);
@@ -84,7 +84,7 @@ describe('breeding records in the browser', () => {
     assert.equal(await page.locator('#br-date').inputValue(), localDay());
     assert.deepEqual(
       await page.locator('#br-cow option').allInnerTexts(),
-      ['Select a cow', 'DAISY-1 · Daisy Holstein', 'OLD-1 · Bessie Jersey', 'XSS-1 · <img src=x onerror="window.__xss=1">'],
+      ['Select a cow', 'DAISY-1 · Daisy Angus', 'OLD-1 · Bessie Simmental', 'XSS-1 · <img src=x onerror="window.__xss=1">'],
       'bulls are not offered as cows'
     );
     assert.deepEqual(
@@ -114,7 +114,7 @@ describe('breeding records in the browser', () => {
     const row = breedingRows().filter({ hasText: 'DAISY-1' });
     await row.waitFor();
     const text = await row.innerText();
-    for (const part of [bred, 'Daisy Holstein', 'Natural', 'BULL-1 Maximus', expected, 'Seen standing <b>twice</b>']) {
+    for (const part of [bred, 'Daisy Angus', 'Natural', 'BULL-1 Maximus', expected, 'Seen standing <b>twice</b>']) {
       assert.ok(text.includes(part), `row shows ${part}: ${text}`);
     }
     assert.equal(await row.locator('b').count(), 0, 'notes are shown as text');

@@ -8,7 +8,7 @@ const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 
 const FULL = {
   tagNumber: 'CT-100',
-  nameBreed: 'Daisy Holstein',
+  nameBreed: 'Daisy Angus',
   gender: 'female',
   birthDate: '2021-03-01',
   weight: 1380.5,

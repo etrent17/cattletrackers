@@ -1,5 +1,7 @@
 # 11 · Financial records
 
+> **Note (2026-12-28):** The product focus moved to beef cattle producers. Dairy and milk references were removed from the app, docs and demo data on branch `focus/remove-dairy-focus`; the suggested categories now split animal sales into Private sale, Sale to meat packer and Sale of cull cows. This historical log is kept as originally written.
+
 | Branch | Phase | Status | Owner | Depends on |
 |---|---|---|---|---|
 | `feature/financial-records` | 2 | In review | agent | 01, 02 |

@@ -11,8 +11,9 @@ export const DEFAULT_CATEGORIES = [
   "Breeding",
   "Equipment",
   "Labour",
-  "Sale of animals",
-  "Milk",
+  "Private sale",
+  "Sale to meat packer",
+  "Sale of cull cows",
   "Other",
 ];
 

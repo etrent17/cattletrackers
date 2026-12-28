@@ -48,7 +48,7 @@ describe('weight tracking in the browser', () => {
         [user.id, tag, name, weight]
       )).rows[0].id;
     ids = {
-      daisy: await insert('DAISY-1', 'Daisy Holstein', 1000),
+      daisy: await insert('DAISY-1', 'Daisy Angus', 1000),
       bess: await insert('BESS-1', 'Bess Angus', null),
       xss: await insert('XSS-1', '<img src=x onerror="window.__xss=1">', null),
     };
@@ -70,7 +70,7 @@ describe('weight tracking in the browser', () => {
     assert.equal(await batchRows().count(), 3);
     assert.deepEqual(
       await batchRows().first().locator('.wb-cow option').allInnerTexts(),
-      ['Select an animal', 'BESS-1 · Bess Angus', 'DAISY-1 · Daisy Holstein (1,000 lbs)', 'XSS-1 · <img src=x onerror="window.__xss=1">']
+      ['Select an animal', 'BESS-1 · Bess Angus', 'DAISY-1 · Daisy Angus (1,000 lbs)', 'XSS-1 · <img src=x onerror="window.__xss=1">']
     );
   });
 

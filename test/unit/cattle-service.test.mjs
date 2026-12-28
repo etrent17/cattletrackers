@@ -8,11 +8,11 @@ import { todayISO } from '../../src/utils/DateHelpers.js';
 const NOW = new Date(2026, 5, 15, 12, 0, 0);
 
 const HERD = [
-  { id: 'a', tagNumber: 'CT-001', nameBreed: 'Daisy Holstein', gender: 'female', healthStatus: 'healthy', medications: 'Vitamin B12', notes: 'High milk producer', expectedCalvingDate: '2026-06-30' },
-  { id: 'b', tagNumber: 'CT-002', nameBreed: 'Bessie Jersey', gender: 'female', healthStatus: 'pregnant', medications: '', notes: 'Move to the calving pen', expectedCalvingDate: '2026-06-15' },
+  { id: 'a', tagNumber: 'CT-001', nameBreed: 'Daisy Angus', gender: 'female', healthStatus: 'healthy', medications: 'Vitamin B12', notes: 'Good mother', expectedCalvingDate: '2026-06-30' },
+  { id: 'b', tagNumber: 'CT-002', nameBreed: 'Bessie Simmental', gender: 'female', healthStatus: 'pregnant', medications: '', notes: 'Move to the calving pen', expectedCalvingDate: '2026-06-15' },
   { id: 'c', tagNumber: 'CT-003', nameBreed: 'Bull Maximus', gender: 'male', healthStatus: 'healthy', medications: 'Vaccination', notes: 'Herd sire' },
   { id: 'd', tagNumber: 'CT-004', nameBreed: 'Clover Angus', gender: 'female', healthStatus: 'under_treatment', medications: 'Anti-inflammatory', notes: 'Mild lameness', expectedCalvingDate: '2026-07-01' },
-  { id: 'e', tagNumber: 'ct-005', nameBreed: 'Buttercup Jersey', gender: 'female', healthStatus: 'quarantine', medications: 'Antibiotics', notes: '', expectedCalvingDate: '2026-06-01' },
+  { id: 'e', tagNumber: 'ct-005', nameBreed: 'Buttercup Limousin', gender: 'female', healthStatus: 'quarantine', medications: 'Antibiotics', notes: '', expectedCalvingDate: '2026-06-01' },
   { id: 'f', tagNumber: 'CT-006', nameBreed: '', gender: 'female', healthStatus: 'healthy', expectedCalvingDate: '2025-06-20' },
 ];
 
@@ -96,7 +96,7 @@ describe('searchCattle', () => {
   });
 
   test('matches name/breed, medications and notes', () => {
-    assert.deepEqual(tags(serviceWith().searchCattle('jersey')), ['CT-002', 'ct-005']);
+    assert.deepEqual(tags(serviceWith().searchCattle('simmental')), ['CT-002']);
     assert.deepEqual(tags(serviceWith().searchCattle('antibiotics')), ['ct-005']);
     assert.deepEqual(tags(serviceWith().searchCattle('calving pen')), ['CT-002']);
   });
@@ -115,8 +115,8 @@ describe('searchCattle', () => {
   });
 
   test('combines the query and the status filter', () => {
-    assert.deepEqual(tags(serviceWith().searchCattle('jersey', 'pregnant')), ['CT-002']);
-    assert.deepEqual(serviceWith().searchCattle('jersey', 'healthy'), []);
+    assert.deepEqual(tags(serviceWith().searchCattle('simmental', 'pregnant')), ['CT-002']);
+    assert.deepEqual(serviceWith().searchCattle('simmental', 'healthy'), []);
   });
 
   test('copes with records that have no name, medications or notes', () => {

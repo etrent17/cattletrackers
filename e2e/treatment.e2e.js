@@ -49,7 +49,7 @@ describe('medical records in the browser', () => {
     page = session.page;
     const insert = (tag, name, gender) =>
       session.pool.query('INSERT INTO cattle (owner_id, tag_number, name_breed, gender) VALUES ($1,$2,$3,$4) RETURNING id', [user.id, tag, name, gender]);
-    daisy = (await insert('DAISY-1', 'Daisy Holstein', 'female')).rows[0].id;
+    daisy = (await insert('DAISY-1', 'Daisy Angus', 'female')).rows[0].id;
     bull = (await insert('BULL-1', 'Maximus', 'male')).rows[0].id;
     await insert('XSS-1', '<img src=x onerror="window.__xss=1">', 'female');
     await page.reload();
@@ -78,7 +78,7 @@ describe('medical records in the browser', () => {
     assert.equal(await page.locator('#tr-date').inputValue(), localDay(0));
     assert.equal(await page.locator('#tr-type').inputValue(), 'treatment');
     assert.deepEqual(await page.locator('#tr-cow option').allInnerTexts(), [
-      'Select an animal', 'BULL-1 · Maximus', 'DAISY-1 · Daisy Holstein', 'XSS-1 · <img src=x onerror="window.__xss=1">',
+      'Select an animal', 'BULL-1 · Maximus', 'DAISY-1 · Daisy Angus', 'XSS-1 · <img src=x onerror="window.__xss=1">',
     ]);
 
     // Checked before anything is sent.
@@ -104,7 +104,7 @@ describe('medical records in the browser', () => {
     const row = pageRows().filter({ hasText: 'DAISY-1' });
     await row.waitFor();
     const rowText = await row.innerText();
-    for (const part of [localDay(0), 'Daisy Holstein', 'Treatment', 'Meloxicam', '15 mL', 'Subcutaneous', 'Dr. Patel', localDay(3), 'Due in 3 days', localDay(5), 'Running', 'Recheck the hoof <b>bold</b>']) {
+    for (const part of [localDay(0), 'Daisy Angus', 'Treatment', 'Meloxicam', '15 mL', 'Subcutaneous', 'Dr. Patel', localDay(3), 'Due in 3 days', localDay(5), 'Running', 'Recheck the hoof <b>bold</b>']) {
       assert.ok(rowText.includes(part), `row shows ${part}: ${rowText}`);
     }
     assert.equal(await row.locator('b').count(), 0, 'notes are shown as text');
