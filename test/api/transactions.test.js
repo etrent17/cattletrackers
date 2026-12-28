@@ -7,7 +7,7 @@ useDatabase();
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 
 const FEED = { date: '2026-03-10', kind: 'expense', category: 'Feed', amount: '125.50', description: 'Hay, 20 bales' };
-const SALE = { date: '2026-03-20', kind: 'income', category: 'Sale of animals', amount: '1800.00' };
+const SALE = { date: '2026-03-20', kind: 'income', category: 'Sale to meat packer', amount: '1800.00' };
 
 const add = (client, tx) => client.post('/api/transactions').send(tx).expect(201).then((r) => r.body);
 const addCow = (client, tagNumber = 'CT-1') => client.post('/api/cattle').send({ tagNumber }).expect(201).then((r) => r.body);
@@ -62,8 +62,8 @@ describe('create, read, update, delete', () => {
 
   test('optional fields default to empty / null and the category is trimmed', async () => {
     const client = await signedIn('a@example.com');
-    const t = await add(client, { date: '2026-01-01', kind: 'income', category: '  Milk  ', amount: '1', cattleId: '', description: '' });
-    assert.equal(t.category, 'Milk');
+    const t = await add(client, { date: '2026-01-01', kind: 'income', category: '  Private sale  ', amount: '1', cattleId: '', description: '' });
+    assert.equal(t.category, 'Private sale');
     assert.equal(t.cattleId, null);
     assert.equal(t.cattleTagNumber, null);
     assert.equal(t.description, '');
@@ -89,7 +89,7 @@ describe('create, read, update, delete', () => {
     assert.equal(res.body.cattleId, null, 'a field left out is cleared');
     assert.equal(res.body.description, '');
     const list = await client.get('/api/transactions');
-    assert.equal(list.body[0].category, 'Sale of animals');
+    assert.equal(list.body[0].category, 'Sale to meat packer');
   });
 
   test('update and delete of an unknown id return 404', async () => {
@@ -280,7 +280,7 @@ describe('summary', () => {
     await add(client, { ...FEED, date: '2026-02-10', amount: '50.25' });
     await add(client, { ...FEED, date: '2026-02-11', category: 'Vet and medicine', amount: '49.75' });
     await add(client, { ...SALE, date: '2026-02-20', amount: '1500.00' });
-    await add(client, { ...SALE, date: '2026-03-31', category: 'Milk', amount: '210.40' });
+    await add(client, { ...SALE, date: '2026-03-31', category: 'Private sale', amount: '210.40' });
     await add(client, { ...SALE, date: '2026-04-01', amount: '9999.00' }); // outside the range
 
     const { body } = await client.get('/api/transactions/summary?from=2026-01-01&to=2026-03-31').expect(200);
@@ -293,8 +293,8 @@ describe('summary', () => {
     assert.equal(body.herdSize, 3);
     assert.equal(body.costPerHead, '66.67'); // 200.00 / 3, rounded to the cent
     assert.deepEqual(body.byCategory, [
-      { kind: 'income', category: 'Sale of animals', total: '1500.00', count: 1 },
-      { kind: 'income', category: 'Milk', total: '210.40', count: 1 },
+      { kind: 'income', category: 'Sale to meat packer', total: '1500.00', count: 1 },
+      { kind: 'income', category: 'Private sale', total: '210.40', count: 1 },
       { kind: 'expense', category: 'Feed', total: '150.25', count: 2 },
       { kind: 'expense', category: 'Vet and medicine', total: '49.75', count: 1 },
     ]);

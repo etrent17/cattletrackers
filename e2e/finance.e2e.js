@@ -99,7 +99,7 @@ describe('financial records in the browser', () => {
   });
 
   test('add income and an expense through the form', async () => {
-    await addTransaction({ kind: 'income', category: 'Sale of animals', amount: '1000.10' });
+    await addTransaction({ kind: 'income', category: 'Sale to meat packer', amount: '1000.10' });
     await addTransaction({ kind: 'expense', category: 'Feed', amount: '250.20', animal: 'FIN-1 – Ledger Angus', description: '=cmd, "hay"' });
     await addTransaction({ kind: 'expense', category: 'Feed', amount: '0.10' });
 
@@ -173,7 +173,7 @@ describe('financial records in the browser', () => {
     assert.equal(lines[0], 'Date,Type,Category,Amount,Animal,Description');
     assert.equal(lines.length, 4);
     assert.ok(lines.includes(`${today()},Expense,Feed,250.20,FIN-1,"'=cmd, ""hay"""`), csv);
-    assert.ok(lines.includes(`${today()},Income,Sale of animals,1000.10,,`), csv);
+    assert.ok(lines.includes(`${today()},Income,Sale to meat packer,1000.10,,`), csv);
   });
 
   test('deleting the animal keeps its transaction', async () => {

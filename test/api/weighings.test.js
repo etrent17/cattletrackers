@@ -34,7 +34,7 @@ describe('authentication', () => {
 describe('create and read', () => {
   test('records a weighing and returns it with the animal it belongs to', async () => {
     const client = await signedIn('a@example.com');
-    const cow = await addCow(client, { nameBreed: 'Daisy Holstein' });
+    const cow = await addCow(client, { nameBreed: 'Daisy Angus' });
     const res = await client
       .post(`/api/cattle/${cow.id}/weighings`)
       .send({ date: '2026-03-10', weight: 1234.5, notes: 'Spring weigh-in' })
@@ -43,7 +43,7 @@ describe('create and read', () => {
     assert.match(id, /^[0-9a-f-]{36}$/);
     assert.ok(createdAt);
     assert.deepEqual(rest, {
-      cattleId: cow.id, cattleTag: 'COW-1', cattleName: 'Daisy Holstein', date: '2026-03-10', weight: 1234.5, notes: 'Spring weigh-in',
+      cattleId: cow.id, cattleTag: 'COW-1', cattleName: 'Daisy Angus', date: '2026-03-10', weight: 1234.5, notes: 'Spring weigh-in',
     });
     const list = await client.get(`/api/cattle/${cow.id}/weighings`).expect(200);
     assert.deepEqual(list.body, [res.body]);

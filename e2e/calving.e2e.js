@@ -38,7 +38,7 @@ describe('calving records in the browser', () => {
          VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
         [user.id, tag, name, gender, expected, status]
       );
-    daisy = (await insert('DAISY-1', 'Daisy Holstein', 'female', daysFromNow(10), 'pregnant')).rows[0].id;
+    daisy = (await insert('DAISY-1', 'Daisy Angus', 'female', daysFromNow(10), 'pregnant')).rows[0].id;
     await insert('XSS-1', '<img src=x onerror="window.__xss=1">', 'female', null, 'healthy');
     await insert('BULL-1', 'Maximus', 'male', null, 'healthy');
     await page.reload();
@@ -54,7 +54,7 @@ describe('calving records in the browser', () => {
 
     const upcoming = page.locator('#calving-upcoming li');
     assert.equal(await upcoming.count(), 1);
-    assert.match(await upcoming.innerText(), /DAISY-1[\s\S]*Daisy Holstein[\s\S]*Due in (9|10) days/);
+    assert.match(await upcoming.innerText(), /DAISY-1[\s\S]*Daisy Angus[\s\S]*Due in (9|10) days/);
   });
 
   test('record a calving from the page, adding the calf as a new animal', async () => {
@@ -64,7 +64,7 @@ describe('calving records in the browser', () => {
     assert.equal(await page.locator('#cv-date').inputValue(), today());
     assert.deepEqual(
       await page.locator('#cv-cow option').allInnerTexts(),
-      ['Select a cow', 'DAISY-1 · Daisy Holstein', 'XSS-1 · <img src=x onerror="window.__xss=1">'],
+      ['Select a cow', 'DAISY-1 · Daisy Angus', 'XSS-1 · <img src=x onerror="window.__xss=1">'],
       'bulls are not offered'
     );
     assert.equal(await page.locator('#cv-clear-expected').isChecked(), true);
@@ -96,7 +96,7 @@ describe('calving records in the browser', () => {
     await row.waitFor();
     assert.equal(await pageRows().count(), 1);
     const text = await row.innerText();
-    for (const part of [today(), 'Daisy Holstein', 'Heifer', 'CALF-1', '84.5 lbs', 'Assisted', 'Alive', 'Up within the hour <b>bold</b>']) {
+    for (const part of [today(), 'Daisy Angus', 'Heifer', 'CALF-1', '84.5 lbs', 'Assisted', 'Alive', 'Up within the hour <b>bold</b>']) {
       assert.ok(text.includes(part), `row shows ${part}: ${text}`);
     }
     assert.equal(await row.locator('b').count(), 0, 'notes are shown as text, not markup');

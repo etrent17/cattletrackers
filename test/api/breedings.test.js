@@ -49,7 +49,7 @@ describe('authentication', () => {
 describe('create and read', () => {
   test('records a breeding with every field and returns it with the cow and the implied calving date', async () => {
     const client = await signedIn('a@example.com');
-    const cow = await addCow(client, { nameBreed: 'Daisy Holstein' });
+    const cow = await addCow(client, { nameBreed: 'Daisy Angus' });
     const res = await client.post(`/api/cattle/${cow.id}/breedings`).send(FULL).expect(201);
     assert.match(res.body.id, /^[0-9a-f-]{36}$/);
     assert.ok(res.body.createdAt);
@@ -58,7 +58,7 @@ describe('create and read', () => {
       ...FULL,
       cattleId: cow.id,
       cattleTag: 'COW-1',
-      cattleName: 'Daisy Holstein',
+      cattleName: 'Daisy Angus',
       sireCattleId: null,
       sireTag: '',
       sireName: '',

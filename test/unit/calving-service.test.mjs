@@ -12,9 +12,9 @@ import {
 const TODAY = '2026-06-15';
 
 const EVENTS = [
-  { id: '1', cattleId: 'a', cattleTag: 'CT-001', cattleName: 'Daisy Holstein', calvingDate: '2026-04-10', calfTag: 'CT-021', outcome: 'alive', notes: 'Up and nursing' },
-  { id: '2', cattleId: 'b', cattleTag: 'CT-002', cattleName: 'Bessie Jersey', calvingDate: '2025-09-01', calfTag: '', outcome: 'stillborn', notes: 'Vet attended' },
-  { id: '3', cattleId: 'a', cattleTag: 'CT-001', cattleName: 'Daisy Holstein', calvingDate: '2025-03-20', calfTag: '', outcome: 'alive', notes: '' },
+  { id: '1', cattleId: 'a', cattleTag: 'CT-001', cattleName: 'Daisy Angus', calvingDate: '2026-04-10', calfTag: 'CT-021', outcome: 'alive', notes: 'Up and nursing' },
+  { id: '2', cattleId: 'b', cattleTag: 'CT-002', cattleName: 'Bessie Simmental', calvingDate: '2025-09-01', calfTag: '', outcome: 'stillborn', notes: 'Vet attended' },
+  { id: '3', cattleId: 'a', cattleTag: 'CT-001', cattleName: 'Daisy Angus', calvingDate: '2025-03-20', calfTag: '', outcome: 'alive', notes: '' },
   { id: '4', cattleId: 'c', cattleTag: 'CT-003', cattleName: '', calvingDate: '2024-12-31', calfTag: '', outcome: '', notes: '' },
 ];
 const ids = (list) => list.map((e) => e.id);
@@ -113,7 +113,7 @@ describe('filterCalvings', () => {
 
   test('searches cow number, cow name, calf number and notes, ignoring case', () => {
     assert.deepEqual(ids(filterCalvings(EVENTS, { query: 'ct-001' })), ['1', '3']);
-    assert.deepEqual(ids(filterCalvings(EVENTS, { query: 'JERSEY' })), ['2']);
+    assert.deepEqual(ids(filterCalvings(EVENTS, { query: 'SIMMENTAL' })), ['2']);
     assert.deepEqual(ids(filterCalvings(EVENTS, { query: 'ct-021' })), ['1']);
     assert.deepEqual(ids(filterCalvings(EVENTS, { query: 'vet' })), ['2']);
     assert.deepEqual(ids(filterCalvings(EVENTS, { query: 'nothing' })), []);

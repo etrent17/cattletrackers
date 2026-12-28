@@ -43,12 +43,12 @@ describe('authentication', () => {
 describe('create and read', () => {
   test('records a calving with every field and returns it with the cow it belongs to', async () => {
     const client = await signedIn('a@example.com');
-    const cow = await addCow(client, { nameBreed: 'Daisy Holstein' });
+    const cow = await addCow(client, { nameBreed: 'Daisy Angus' });
     const res = await client.post(`/api/cattle/${cow.id}/calvings`).send(FULL).expect(201);
     assert.match(res.body.id, /^[0-9a-f-]{36}$/);
     assert.ok(res.body.createdAt);
     const { id, createdAt, ...rest } = res.body;
-    assert.deepEqual(rest, { ...FULL, cattleId: cow.id, cattleTag: 'COW-1', cattleName: 'Daisy Holstein', calf: null });
+    assert.deepEqual(rest, { ...FULL, cattleId: cow.id, cattleTag: 'COW-1', cattleName: 'Daisy Angus', calf: null });
 
     const { calf, ...event } = res.body;
     assert.deepEqual((await client.get(`/api/cattle/${cow.id}/calvings`).expect(200)).body, [event]);
