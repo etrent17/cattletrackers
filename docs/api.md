@@ -13,6 +13,7 @@ All bodies are JSON. Errors have the form `{ "error": "message" }`. Validation f
 | GET | `/status` | Returns `setupRequired`, `demoEnabled`, `authenticated`, `user` |
 | POST | `/setup` | `email`, `password`. 201 with the new admin; 403 if already set up |
 | POST | `/login` | `email`, `password`. 401 on bad credentials |
+| POST | `/register` | Open sign-up. Needs `ALLOW_OPEN_SIGNUP=true`, else 403 `Sign-up is not open on this server`. `email`, `password` (10 to 128 characters). 201 with the new user and an empty `farms`; 409 if the email is taken |
 | POST | `/demo` | 201; 404 if demo mode is off; 503 if too many demo users |
 | POST | `/logout` | Destroys the session |
 | POST | `/password` | Sign-in required. `currentPassword`, `newPassword` (10 to 128 characters). 200 `{ "ok": true }`; see below |
