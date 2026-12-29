@@ -5,6 +5,7 @@ const express = require('express');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const session = require('express-session');
+const rateLimit = require('express-rate-limit');
 const pgSession = require('connect-pg-simple')(session);
 const { pool } = require('./db');
 
@@ -85,6 +86,22 @@ app.use(
     },
   })
 );
+
+// P1 from docs/security-audit.md: a blanket per-user cap on the authenticated API.
+// Unauthenticated requests are skipped — the credential routes have their own per-IP and
+// per-account limiters, /api/contact has its own per-IP limiter, and /api/health is
+// registered above this point and never reaches it.
+const apiSkip = process.env.RATE_LIMIT_DISABLED === 'true' ? () => true : () => false;
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => apiSkip() || !req.session.userId,
+  keyGenerator: (req) => `user:${req.session.userId}`,
+  message: { error: 'Too many requests. Please try again later.' },
+});
+app.use('/api/', apiLimiter);
 
 // The page at / and /index.html depends on who is asking. The two handlers below read req.session,
 // so they must stay after the session middleware above, and they must stay before express.static:
