@@ -11,14 +11,15 @@
 # Then open http://<host>:3036 and create the first admin account, or use
 # "Try the live demo" (DEMO_MODE defaults to true here).
 #
-# Tags: dev = latest integrated work (all finished features), latest = main.
+# Tags: latest = main (all finished features, merged through pull requests),
+# plus sha-<commit> for exact builds.
 # Update to a newer build:  docker compose -f docker-compose.dev.yml pull && \
 #                           docker compose -f docker-compose.dev.yml up -d
 name: cattletrackers-dev
 
 services:
   app:
-    image: ghcr.io/etrent17/cattletrackers:${IMAGE_TAG:-dev}
+    image: ghcr.io/etrent17/cattletrackers:${IMAGE_TAG:-latest}
     pull_policy: missing
     ports:
       - "${APP_PORT:-3036}:3000"

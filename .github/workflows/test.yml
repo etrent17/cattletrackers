@@ -1,9 +1,13 @@
-# Runs the unit, API and browser tests on every push and pull request.
+# Runs the unit, API and browser tests on every pull request into main, and
+# again on main after the merge. Feature branches are tested once, through
+# their pull request, instead of twice (push + pull_request).
 name: Tests
 
 on:
-  push:
   pull_request:
+    branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
