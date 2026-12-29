@@ -11,38 +11,33 @@ const { request, app, useDatabase } = require('../helpers/api');
 
 useDatabase();
 
-// express-rate-limit v8 with standardHeaders: true sends individual
-// `RateLimit-Limit` / `RateLimit-Remaining` / `RateLimit-Reset` headers.
-function remaining(res) {
-  const value = res.headers['ratelimit-remaining'];
-  assert.ok(value, 'response carries a RateLimit-Remaining header');
-  return Number(value);
-}
-
 test('with TRUST_PROXY=0, spoofed X-Forwarded-For cannot reset the limiter bucket', async () => {
+  // A unique invalid email per request keeps the per-account limiter (keyed on email)
+  // out of the way, so only the per-IP bucket is exercised. Note: the per-account
+  // limiter's RateLimit headers overwrite the per-IP limiter's on every response
+  // (same header names, later middleware wins), so this test asserts behavior, not
+  // headers.
+  let seq = 0;
   const attempt = (xff) =>
     request(app)
       .post('/api/auth/login')
       .set('X-Forwarded-For', xff)
-      .send({ email: 'not-an-email', password: 'x' });
+      .send({ email: `not-an-email-${(seq += 1)}`, password: 'x' });
 
-  // Invalid email so the request 400s at validation *after* the limiter has counted it.
-  for (let n = 0; n < 3; n += 1) {
+  // Exhaust the single per-IP bucket (keyed on the socket address, 127.0.0.1 for
+  // supertest): 20 requests reach validation (400 — invalid email, counted by the
+  // limiter).
+  for (let n = 1; n <= 20; n += 1) {
     await attempt('198.51.100.1').expect(400);
   }
-  const afterFirst = remaining(await attempt('198.51.100.1'));
 
-  // The bucket is keyed on the socket address (127.0.0.1 for supertest), so the
-  // second XFF value is ignored and remaining keeps decreasing: both batches share
-  // one bucket, so the second reads exactly 4 lower than the first.
-  for (let n = 0; n < 3; n += 1) {
-    await attempt('198.51.100.2').expect(400);
-  }
-  const afterSecond = remaining(await attempt('198.51.100.2'));
-
-  assert.equal(
-    afterSecond,
-    afterFirst - 4,
-    `expected one shared bucket (remaining ${afterSecond} should be ${afterFirst - 4}, i.e. the spoofed XFF did not reset it)`
+  // The 21st is blocked even though it carries a different XFF: with trust proxy 0 the
+  // header is ignored, so it cannot reset the bucket.
+  const blocked = await attempt('198.51.100.2');
+  assert.equal(blocked.status, 429);
+  assert.notEqual(
+    blocked.body.error,
+    'Too many attempts for this account. Please try again later.',
+    'blocked by the per-IP limiter, not the per-account one'
   );
 });

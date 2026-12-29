@@ -9,7 +9,10 @@ const { request, app, useDatabase } = require('../helpers/api');
 useDatabase();
 
 test('login allows 20 attempts per 15 minutes, then answers 429', async () => {
-  const attempt = () => request(app).post('/api/auth/login').send({ email: 'not-an-email', password: 'x' });
+  // A unique invalid email per attempt keeps the per-account limiter (10 failed attempts
+  // per email) out of the way, so this exercises the per-IP limiter only.
+  let seq = 0;
+  const attempt = () => request(app).post('/api/auth/login').send({ email: `not-an-email-${(seq += 1)}`, password: 'x' });
 
   for (let n = 1; n <= 20; n += 1) {
     const res = await attempt();

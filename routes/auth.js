@@ -37,6 +37,30 @@ const passwordLimiter = rateLimit({
   message: { error: 'Too many password change attempts. Please try again later.' },
 });
 
+// Second factor on the credential endpoints: the per-IP limiter above is defeated by a
+// botnet spread over many addresses, so also cap FAILED attempts per submitted account.
+// Keyed on the normalized email (trim + lowercase, matching emailRule) so case/whitespace
+// variants cannot mint fresh buckets. Only failures count (skipSuccessfulRequests): a
+// legitimate user logging in repeatedly is never locked out, and the counter stays a
+// credential-stuffing signal. Trade-off (accepted): an attacker can still exhaust
+// *someone else's* bucket with failed attempts and briefly deny their logins; at 10/15 min
+// this is the lesser evil versus unthrottled credential stuffing.
+const accountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipLimit,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => {
+    // Runs before validation, so it must not assume email is a string: a truthy
+    // non-string would throw inside .trim() and turn a malformed request into a 500.
+    const email = req.body?.email;
+    return `acct:${typeof email === 'string' ? email.trim().toLowerCase() : ''}`;
+  },
+  message: { error: 'Too many attempts for this account. Please try again later.' },
+});
+
 // The farms a user belongs to, with their role in each. A user with none is signed in but has no herd yet.
 async function farmsFor(userId) {
   const { rows } = await pool.query(
@@ -128,7 +152,7 @@ router.get('/status', async (req, res) => {
   });
 });
 
-router.post('/setup', limiter, emailRule, newPasswordRule(), validate, async (req, res) => {
+router.post('/setup', limiter, accountLimiter, emailRule, newPasswordRule(), validate, async (req, res) => {
   const { email, password } = req.body;
   const hash = await hashPassword(password);
   const client = await pool.connect();
@@ -155,7 +179,7 @@ router.post('/setup', limiter, emailRule, newPasswordRule(), validate, async (re
   }
 });
 
-router.post('/register', limiter, emailRule, newPasswordRule(), validate, async (req, res) => {
+router.post('/register', limiter, accountLimiter, emailRule, newPasswordRule(), validate, async (req, res) => {
   if (!signupEnabled()) return res.status(403).json({ error: 'Sign-up is not open on this server' });
   const { email, password } = req.body;
   const hash = await hashPassword(password);
@@ -174,7 +198,7 @@ router.post('/register', limiter, emailRule, newPasswordRule(), validate, async 
   res.status(201).json({ user, farms: [] });
 });
 
-router.post('/login', limiter, emailRule, loginPasswordRule, validate, async (req, res) => {
+router.post('/login', limiter, accountLimiter, emailRule, loginPasswordRule, validate, async (req, res) => {
   const { email, password } = req.body;
   const { rows } = await pool.query('SELECT id, email, role, password_hash FROM users WHERE email = $1', [email]);
   const user = rows[0];
