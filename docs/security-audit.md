@@ -219,6 +219,12 @@ After implementing changes:
 
 ---
 
+## 8. Input Validation (addendum, 2026-12-29)
+
+Oversized auth payloads are rejected before argon2 runs: the shared rules in `lib/validation.js` cap email at 254 characters and password at 128 characters on `/api/auth/login`, `/setup`, `/register` and `/password`, returning a 400 ahead of any hashing or database work (branch `security/login-hardening`).
+
+---
+
 ## References
 
 - [MDN: Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP)
