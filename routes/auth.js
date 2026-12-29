@@ -5,6 +5,7 @@ const { pool } = require('../db');
 const { hashPassword, verifyPassword, dummyHash } = require('../lib/password');
 const { createDemoUser } = require('../lib/demo');
 const { requireAuth, validate } = require('../middleware/auth');
+const { emailRule, loginPasswordRule, newPasswordRule } = require('../lib/validation');
 
 const router = express.Router();
 
@@ -35,10 +36,6 @@ const passwordLimiter = rateLimit({
   keyGenerator: (req) => `user:${req.session.userId}`,
   message: { error: 'Too many password change attempts. Please try again later.' },
 });
-
-const emailRule = body('email').isString().trim().toLowerCase().isEmail().withMessage('Enter a valid email');
-const newPasswordRule = body('password').isString().isLength({ min: 10, max: 128 })
-  .withMessage('Password must be 10 to 128 characters');
 
 // The farms a user belongs to, with their role in each. A user with none is signed in but has no herd yet.
 async function farmsFor(userId) {
@@ -131,7 +128,7 @@ router.get('/status', async (req, res) => {
   });
 });
 
-router.post('/setup', limiter, emailRule, newPasswordRule, validate, async (req, res) => {
+router.post('/setup', limiter, emailRule, newPasswordRule(), validate, async (req, res) => {
   const { email, password } = req.body;
   const hash = await hashPassword(password);
   const client = await pool.connect();
@@ -158,7 +155,7 @@ router.post('/setup', limiter, emailRule, newPasswordRule, validate, async (req,
   }
 });
 
-router.post('/register', limiter, emailRule, newPasswordRule, validate, async (req, res) => {
+router.post('/register', limiter, emailRule, newPasswordRule(), validate, async (req, res) => {
   if (!signupEnabled()) return res.status(403).json({ error: 'Sign-up is not open on this server' });
   const { email, password } = req.body;
   const hash = await hashPassword(password);
@@ -177,7 +174,7 @@ router.post('/register', limiter, emailRule, newPasswordRule, validate, async (r
   res.status(201).json({ user, farms: [] });
 });
 
-router.post('/login', limiter, emailRule, body('password').isString().notEmpty(), validate, async (req, res) => {
+router.post('/login', limiter, emailRule, loginPasswordRule, validate, async (req, res) => {
   const { email, password } = req.body;
   const { rows } = await pool.query('SELECT id, email, role, password_hash FROM users WHERE email = $1', [email]);
   const user = rows[0];
@@ -234,8 +231,7 @@ router.post('/password',
   requireAuth,
   passwordLimiter,
   body('currentPassword').isString().withMessage(CURRENT_PASSWORD_MSG).bail().notEmpty().withMessage(CURRENT_PASSWORD_MSG),
-  body('newPassword').isString().withMessage(NEW_PASSWORD_MSG).bail()
-    .isLength({ min: 10, max: 128 }).withMessage(NEW_PASSWORD_MSG),
+  newPasswordRule('newPassword', NEW_PASSWORD_MSG),
   validate,
   async (req, res) => {
     const { currentPassword, newPassword } = req.body;

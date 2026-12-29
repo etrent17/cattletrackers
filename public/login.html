@@ -18,17 +18,17 @@
 
     <form id="auth-form" novalidate>
       <label for="email">Email</label>
-      <input id="email" type="email" autocomplete="username" required>
+      <input id="email" type="email" autocomplete="username" required maxlength="254">
 
       <label for="password">Password</label>
       <div class="pw-row">
-        <input id="password" type="password" autocomplete="current-password" required minlength="10">
+        <input id="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128">
         <button id="toggle-password" type="button" class="link-btn">Show</button>
       </div>
 
       <div id="confirm-group" hidden>
         <label for="confirm">Confirm password</label>
-        <input id="confirm" type="password" autocomplete="new-password">
+        <input id="confirm" type="password" autocomplete="new-password" maxlength="128">
         <p class="muted small">Use at least 10 characters.</p>
       </div>
 

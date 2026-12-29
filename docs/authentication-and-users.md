@@ -20,6 +20,8 @@ When no non-demo user exists, the login page switches to setup mode and creates 
 
 Between 10 and 128 characters. Hashing is handled by `lib/password.js`. Login compares against a dummy hash when the email is unknown.
 
+Input limits live in `lib/validation.js` and are enforced before any hashing or database access: emails are capped at 254 characters (the RFC 5321 mail-path limit) and passwords at 128 characters on every auth route. Login rejects an oversized password with a 400, so argon2 never sees it; setup, registration and password change additionally require the 10-character minimum. The login page inputs carry matching `maxlength` attributes as a UX hint only — the server is the gate.
+
 ## Limits
 
 - Setup and login: 20 requests per 15 minutes per client
