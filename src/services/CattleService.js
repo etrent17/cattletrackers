@@ -140,7 +140,7 @@ export class CattleService {
         row = await send();
       } catch (err) {
         // The request may have got through before the connection dropped. Queueing it is still
-        // right: replay recognises a change the server already has.
+        // right: replay recognizes a change the server already has.
         if (!isUnreachable(err) || !this.sync.persistent) throw err;
         queue = true;
         attempted = true;
