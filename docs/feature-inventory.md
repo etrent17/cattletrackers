@@ -9,7 +9,7 @@ Status key: **Implemented** = code is present. **Partial** = some pieces work in
 | Feature | Where | Status | Notes |
 |---|---|---|---|
 | First-admin setup | `POST /api/auth/setup`, `src/auth.js` | Implemented | Only works while no non-demo user exists |
-| Login / logout | `/api/auth/login`, `/api/auth/logout` | Implemented | Rate limited to 20 requests per 15 minutes |
+| Login / logout | `/api/auth/login`, `/api/auth/logout` | Implemented | Rate limited to 20 requests per 15 minutes per client, plus 10 failed attempts per 15 minutes per account |
 | Password show/hide | `public/login.html`, `src/auth.js` | Implemented | |
 | Change password | `POST /api/auth/password`, `SettingsView.js` | Implemented | Needs the current password; 10 per 15 minutes per user; signs out the user's other sessions; refused for demo accounts |
 | Session persistence | `app.js` | Implemented | Stored in PostgreSQL, 7-day cookie |

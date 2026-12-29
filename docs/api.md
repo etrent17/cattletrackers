@@ -17,6 +17,14 @@ All bodies are JSON. Errors have the form `{ "error": "message" }`. Validation f
 | POST | `/logout` | Destroys the session |
 | POST | `/password` | Sign-in required. `currentPassword`, `newPassword` (10 to 128 characters). 200 `{ "ok": true }`; see below |
 
+`/setup`, `/register` and `/login` are rate limited twice over, and a request has to pass both:
+20 requests per 15 minutes per client IP, and 10 failed requests per 15 minutes per submitted
+email. Exceeding the first answers 429 `Too many requests, please try again later.`; exceeding
+the second answers 429 `Too many attempts for this account. Please try again later.`. The
+account bucket is keyed on the email after trimming and lowercasing, and successful requests
+are not counted. Emails are capped at 254 characters and passwords at 128 on every route above;
+an oversized value is a 400 before any hashing happens.
+
 ### Changing the password
 
 `POST /api/auth/password` checks `currentPassword` against the stored argon2 hash and stores `newPassword` hashed. On success every other session of the same user is deleted (other browsers and devices must sign in again) and the current session gets a new ID with a new cookie, so the caller stays signed in.

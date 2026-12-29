@@ -225,6 +225,30 @@ Oversized auth payloads are rejected before argon2 runs: the shared rules in `li
 
 ---
 
+## 9. Rate limiting on the credential routes (addendum, 2026-12-29)
+
+`/api/auth/login`, `/setup` and `/register` carry two limiters, and a request must pass both:
+20 requests per 15 minutes per client IP, and 10 *failed* requests per 15 minutes per submitted
+email. The account bucket is keyed on the email after trimming and lowercasing, so case and
+whitespace variants cannot mint fresh ones, and successful requests are excluded
+(`skipSuccessfulRequests`), so a legitimate user who signs in repeatedly is never locked out.
+The second limiter closes the distributed credential-stuffing case that an IP-only limit misses.
+
+Accepted trade-off: because the key is attacker-supplied, an attacker can spend another account's
+failed-attempt budget and briefly deny that user's logins. At 10 per 15 minutes this is the
+lesser evil against unthrottled stuffing; per-account exponential backoff in the database is the
+fix if it ever matters.
+
+Proxy trust is configurable through `TRUST_PROXY` (default `1`, matching the tunnel topology).
+Setting it to `0` makes the app ignore `X-Forwarded-For` entirely, so a forged header cannot
+reset a limiter bucket — see `docs/deployment.md`.
+
+Both limiters are in memory: they reset on container restart and are not shared between
+instances. That is adequate for the current single-container deployment; a shared store is the
+next step if the app is ever scaled out.
+
+---
+
 ## References
 
 - [MDN: Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP)

@@ -24,8 +24,21 @@ Input limits live in `lib/validation.js` and are enforced before any hashing or 
 
 ## Limits
 
-- Setup and login: 20 requests per 15 minutes per client
-- Demo creation: 10 per hour per client; refused when 200 demo users exist
+First-admin setup, sign-up and login (`/setup`, `/register`, `/login`) are guarded by two
+independent limits, and a request has to pass both:
+
+- **Per client:** 20 requests per 15 minutes, keyed on the client IP.
+- **Per account:** 10 *failed* requests per 15 minutes, keyed on the submitted email after
+  trimming and lowercasing, so case and whitespace variants cannot mint fresh buckets.
+  Successful requests are not counted, so someone signing in repeatedly is never locked out.
+
+The per-account limit exists because the per-client one is defeated by an attacker spread over
+many addresses. The accepted trade-off is that an attacker can spend someone else's
+failed-attempt budget and briefly deny their logins.
+
+Changing a password (`/password`) is limited separately: 10 attempts per 15 minutes per
+signed-in user, successful or not. Demo creation is limited to 10 per hour per client, and is
+refused when 200 demo users exist.
 
 ## Demo mode
 
