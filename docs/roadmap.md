@@ -31,6 +31,8 @@ Status key: **Not started** · **In progress** · **In review** (pull request op
 | **Phase 5: Design (after everything is functional)** | | | | |
 | 15 | [Apply Emil's design](progress/15-emil-design.md) | `feature/emil-design` | 01 to 13 | Not started |
 | 16 | [Impeccable polish pass](progress/16-impeccable-polish.md) | `feature/impeccable-polish` | 15 | Not started |
+| **Phase 6: Mobile (future)** | | | | |
+| 19 | [Expo iPhone app](progress/19-expo-mobile-app.md): a React Native app built with Expo, talking to the existing REST API | `feature/expo-mobile-app` | API docs complete | Not started |
 
 "07 (pattern)" means the branch can start any time, but 07 sets the table, API, and screen pattern the others should copy, so it is easier to do 07 first.
 
@@ -41,6 +43,7 @@ Status key: **Not started** · **In progress** · **In review** (pull request op
 3. **Phase 2** in the order listed. 05, 06, 11, and 13 are independent and can run in parallel with the records work.
 4. **12 last in Phase 2**, because reports read the data that 07 to 10 create.
 5. **Design last.** Once 01 to 13 are merged, apply Emil's design (15), then polish with Impeccable (16). Until then, new screens use plain Bootstrap and are not styled, so nothing gets restyled twice. Offline editing (14) is not required before the design work.
+6. **Mobile after design.** The Expo app (19) reuses the existing API but rebuilds the UI in React Native, so it is cheapest to start after the design pass (15) settles the visual language. The one prerequisite that can be done earlier is finishing `docs/api.md`, which the app is built against.
 
 ## Working rules
 
@@ -56,4 +59,4 @@ Status key: **Not started** · **In progress** · **In review** (pull request op
 
 ## Not planned
 
-The following are not on the roadmap. Add a row and a sheet if you decide to build them: CSV import of an existing herd, multi-farm accounts (several users sharing one herd), a mobile app, and email or SMS reminders.
+The following are not on the roadmap. Add a row and a sheet if you decide to build them: CSV import of an existing herd, multi-farm accounts (several users sharing one herd), and email or SMS reminders.
