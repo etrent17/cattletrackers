@@ -81,7 +81,11 @@ The landing service forwards exactly one route: `POST /api/contact`.
 ### Client-IP trust contract
 
 - The landing service does **not** trust client-supplied `X-Forwarded-For`, `X-Real-IP`, or `Forwarded` headers: they are dropped. The bridge sets `X-Forwarded-For` to the immediate peer address (the tunnel connector).
-- The app keeps `trust proxy 1` and treats the tunnel hop as its single trusted proxy.
+- The app's trusted-proxy hop count is configurable via `TRUST_PROXY` (default `1`,
+  matching the single tunnel hop). **Deployment rule: the app container must never
+  be published to a public interface.** If that ever changes, set `TRUST_PROXY=0`
+  so the app ignores `X-Forwarded-For` entirely and a spoofed header cannot reset
+  the rate limiter (at the cost of losing the real client IP behind the tunnel).
 - Consequence (current, unremediated): for bridged contact submissions the app's `req.ip` is the tunnel connector's address, not the visitor's. The original visitor address may arrive in a provider-specific forwarding header, but the app does not consume that header. **Do not assume original-client IP propagation works until it has been verified with evidence** (steps below); until then, treat the contact rate limiter as potentially sharing one bucket across all visitors.
 
 Verify from an external network (a machine on a different network than the server):
