@@ -212,7 +212,8 @@ After implementing changes:
 - [ ] CSP headers present on `/styles.css`, `/landing.html`, `/site/index.html` (curl -I)
 - [ ] `X-Frame-Options: DENY` on all responses
 - [ ] Session cookie has `Secure`, `HttpOnly`, `SameSite=Strict` (or Lax)
-- [ ] Rate limiting triggers on `/api/cattle` after 100 req/min
+- [ ] Rate limiting on authenticated API routes — **not implemented**; tracked as P1 above.
+      Skip until it lands.
 - [ ] SRI validation passes in browser DevTools (Network tab → check integrity)
 - [ ] Offline functionality still works (service worker caches self-hosted assets)
 - [ ] All e2e tests pass (`npm run test:e2e`)
