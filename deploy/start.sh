@@ -9,7 +9,7 @@
 # First run: creates .env with generated secrets, downloads the compose file if
 # it isn't next to this script, picks a free host port (3036 or the next free
 # one above it), and remembers that port in .env for later runs.
-# Settings you can put in .env: APP_PORT, IMAGE_TAG (dev or latest), DEMO_MODE.
+# Settings you can put in .env: APP_PORT, IMAGE_TAG (default latest), DEMO_MODE.
 set -euo pipefail
 
 cd "$(dirname "$0")"

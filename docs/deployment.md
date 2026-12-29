@@ -33,11 +33,10 @@ GitHub Actions (`.github/workflows/docker-publish.yml`) builds the image, starts
 
 | Tag | Built from |
 |---|---|
-| `ghcr.io/etrent17/cattletrackers:dev` | the integration branch: every finished feature, before it reaches `main` |
-| `ghcr.io/etrent17/cattletrackers:latest` | `main` |
+| `ghcr.io/etrent17/cattletrackers:latest` | `main` (every finished feature, merged through pull requests) |
 | `ghcr.io/etrent17/cattletrackers:sha-<commit>` | that exact commit |
 
-The same workflow builds the landing service image from the isolated `landing/` build context and publishes it under the same tags with a `-landing` suffix (`ghcr.io/etrent17/cattletrackers-landing:latest`, `:dev`, `:sha-<commit>`). Both images are smoke-tested in the workflow before publishing: the app against PostgreSQL (`/api/health`, demo herd) and the landing image (`/health` and the marketing page). The smoke tests use only throwaway, non-secret values.
+The same workflow builds the landing service image from the isolated `landing/` build context and publishes it under the same tags with a `-landing` suffix (`ghcr.io/etrent17/cattletrackers-landing:latest`, `:sha-<commit>`). Both images are smoke-tested in the workflow before publishing: the app against PostgreSQL (`/api/health`, demo herd) and the landing image (`/health` and the marketing page). The smoke tests use only throwaway, non-secret values.
 
 To run it on a dev or test Docker host without the source, copy [`deploy/start.sh`](../deploy/start.sh) to the host (any folder) and run it:
 
@@ -47,7 +46,7 @@ To run it on a dev or test Docker host without the source, copy [`deploy/start.s
 
 On the first run it downloads `docker-compose.dev.yml` (if it isn't already next to the script), creates `.env` with generated secrets, picks a free host port (3036, or the next free one above it if something else is using it), starts the app and PostgreSQL, waits until the app answers, and prints its address. The chosen port is saved in `.env` as `APP_PORT`, so the address stays the same on later runs; if that port has been taken by something else in the meantime, it picks the next free one and tells you. Run it again to update to the newest image. `./start.sh stop` stops the stack (data is kept), `./start.sh status` shows the address, `./start.sh logs` follows the app's logs.
 
-Keep `.env`: PostgreSQL fixes `DB_PASSWORD` into its volume on first start. Other settings for `.env`: `IMAGE_TAG=latest` to run the `main` build instead of `dev`, `DEMO_MODE=false` to hide the demo button, `APP_PORT` to choose the port yourself.
+Keep `.env`: PostgreSQL fixes `DB_PASSWORD` into its volume on first start. Other settings for `.env`: `IMAGE_TAG=sha-<commit>` to pin an exact build (`latest` is the default), `DEMO_MODE=false` to hide the demo button, `APP_PORT` to choose the port yourself.
 
 Without the script (for example in a Portainer-style stack), use [`deploy/docker-compose.dev.yml`](../deploy/docker-compose.dev.yml) directly and set `SESSION_SECRET`, `DB_PASSWORD` and, if 3036 is taken, `APP_PORT` yourself. The image needs that PostgreSQL service: `docker run` on the image alone stops with a message saying so.
 

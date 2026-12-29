@@ -5,14 +5,15 @@ name: Docker image
 # marketing page), then publishes them to GitHub Packages:
 #   ghcr.io/<owner>/cattletrackers         (app)
 #   ghcr.io/<owner>/cattletrackers-landing (landing)
-#   :latest  from main
-#   :dev     from the integration branch (all finished features, before they reach main)
+#   :latest       from main
 #   :sha-<commit> for every published build
+#
+# Features reach main through pull requests, which are gated by the Tests and
+# Docker PR smoke workflows; this workflow only runs after the merge.
 on:
   push:
     branches:
       - main
-      - claude/adoring-hypatia-oxjcc2
   workflow_dispatch:
 
 permissions:
@@ -130,7 +131,6 @@ jobs:
           images: ${{ steps.name.outputs.image }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/claude/adoring-hypatia-oxjcc2' }}
             type=sha,format=short
 
       - name: Tags (landing)
@@ -140,7 +140,6 @@ jobs:
           images: ${{ steps.name.outputs.image }}-landing
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/claude/adoring-hypatia-oxjcc2' }}
             type=sha,format=short
 
       - uses: docker/login-action@v3
