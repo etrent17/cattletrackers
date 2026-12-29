@@ -2,6 +2,27 @@
 
 All bodies are JSON. Errors have the form `{ "error": "message" }`. Validation failures return 400 with the first message.
 
+## Rate limits
+
+Every limiter answers 429 with `{ "error": "message" }` and a `RateLimit` header. All buckets are in memory: they reset on container restart and are not shared between instances.
+
+| Limiter | Routes | Limit | Key |
+|---|---|---|---|
+| Credential | `POST /api/auth/login`, `/setup`, `/register` | 20 / 15 min | Client IP |
+| Credential (failed attempts) | same routes | 10 failed / 15 min | Submitted email, trimmed and lowercased; successes not counted |
+| Demo | `POST /api/auth/demo` | 10 / hour | Client IP |
+| Password change | `POST /api/auth/password` | 10 / 15 min | Signed-in user |
+| **Global API** | every other authenticated `/api/*` route | 100 / min | Signed-in user |
+| Farm creation | `POST /api/farms` | 10 / hour | Signed-in user |
+| Farm join | `POST /api/farms/join` | 10 / 15 min | Signed-in user |
+| Farm invites | `POST /api/farms/:id/invites` | 30 / hour | Signed-in user |
+| Contact form | `POST /api/contact` | 10 / hour | Client IP |
+
+The global API limiter skips unauthenticated requests, so the credential and contact routes
+are counted only by their own limiters above, never twice. `GET /api/health` is registered
+before the session middleware and is never rate limited. Batch weighing entry
+(`POST /api/weighings/batch`, up to 500 rows) is one request against the budget.
+
 ## Health
 
 `GET /api/health` runs `SELECT 1` against the database. It returns 200 `{ "status": "healthy", "database": "up" }`, or 503 `{ "status": "unhealthy", "database": "down" }` when the database is unreachable or does not answer within 3 seconds. No authentication or session is needed.

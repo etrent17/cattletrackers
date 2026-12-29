@@ -120,12 +120,17 @@ header {
 | Demo (`/api/auth/demo`) | 10 req/hr | Per IP |
 | Password change | 10 req/15min | Per user |
 | Contact form | 10 req/hr | Per IP + origin check |
+| All other authenticated API routes | 100 req/min | Per user |
 
-### Gap
+### Gap — resolved 2026-12-29
 
-**No rate limiting on authenticated API endpoints** (`/api/cattle`, `/api/reports`, `/api/transactions`, etc.)
+~~No rate limiting on authenticated API endpoints~~ **Resolved:** the global per-user limiter
+below is implemented in `app.js` (`apiLimiter`, mounted after the session middleware and
+before the routers). It skips unauthenticated requests (the credential and contact routes
+carry their own limiters) and honours the `RATE_LIMIT_DISABLED` test switch. Covered by
+`test/api/api-rate-limit.test.js`.
 
-### Recommendation
+### Recommendation (implemented)
 
 Add global rate limiter for authenticated routes:
 ```javascript
@@ -197,7 +202,7 @@ NODE_ENV=production
 | **P0** | Set `COOKIE_SECURE=true`, `HSTS=true` in production `.env` | Low |
 | **P0** | Add `X-Frame-Options`, `COOP`, `CORP` headers in Caddy | Low |
 | **P1** | Add SRI hashes to Bootstrap CDN links | Low |
-| **P1** | Add rate limiting on authenticated API routes (100 req/min/user) | Medium |
+| **P1** | ~~Add rate limiting on authenticated API routes (100 req/min/user)~~ **Done 2026-12-29** — global per-user limiter in `app.js` | Medium |
 | **P2** | Consider `sameSite: 'strict'` for session cookie | Low |
 | **P2** | Add `__Host-` prefix to session cookie name | Low |
 | **P3** | Self-host Bootstrap/Font Awesome (eliminate CDN dependency) | Medium |
@@ -212,8 +217,8 @@ After implementing changes:
 - [ ] CSP headers present on `/styles.css`, `/landing.html`, `/site/index.html` (curl -I)
 - [ ] `X-Frame-Options: DENY` on all responses
 - [ ] Session cookie has `Secure`, `HttpOnly`, `SameSite=Strict` (or Lax)
-- [ ] Rate limiting on authenticated API routes — **not implemented**; tracked as P1 above.
-      Skip until it lands.
+- [x] Rate limiting on authenticated API routes: the 101st request in a minute from a
+      signed-in user answers 429 — covered by `test/api/api-rate-limit.test.js`.
 - [ ] SRI validation passes in browser DevTools (Network tab → check integrity)
 - [ ] Offline functionality still works (service worker caches self-hosted assets)
 - [ ] All e2e tests pass (`npm run test:e2e`)
@@ -259,4 +264,4 @@ next step if the app is ever scaled out.
 
 ---
 
-*Report generated from codebase analysis at commit 58f852a; amended by the addenda of 2026-12-29 (§8, §9).*
+*Report generated from codebase analysis at commit 58f852a; amended by the addenda of 2026-12-29 (§8, §9); §3 and §6 updated 2026-12-29 when the P1 rate limiter landed.*
