@@ -13,9 +13,18 @@ All bodies are JSON. Errors have the form `{ "error": "message" }`. Validation f
 | GET | `/status` | Returns `setupRequired`, `demoEnabled`, `authenticated`, `user` |
 | POST | `/setup` | `email`, `password`. 201 with the new admin; 403 if already set up |
 | POST | `/login` | `email`, `password`. 401 on bad credentials |
+| POST | `/register` | Open sign-up. Needs `ALLOW_OPEN_SIGNUP=true`, else 403 `Sign-up is not open on this server`. `email`, `password` (10 to 128 characters). 201 with the new user and an empty `farms`; 409 if the email is taken |
 | POST | `/demo` | 201; 404 if demo mode is off; 503 if too many demo users |
 | POST | `/logout` | Destroys the session |
 | POST | `/password` | Sign-in required. `currentPassword`, `newPassword` (10 to 128 characters). 200 `{ "ok": true }`; see below |
+
+`/setup`, `/register` and `/login` are rate limited twice over, and a request has to pass both:
+20 requests per 15 minutes per client IP, and 10 failed requests per 15 minutes per submitted
+email. Exceeding the first answers 429 `Too many requests, please try again later.`; exceeding
+the second answers 429 `Too many attempts for this account. Please try again later.`. The
+account bucket is keyed on the email after trimming and lowercasing, and successful requests
+are not counted. Emails are capped at 254 characters and passwords at 128 on every route above;
+an oversized value is a 400 before any hashing happens.
 
 ### Changing the password
 

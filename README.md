@@ -68,6 +68,19 @@ export TEST_DATABASE_URL=postgres://postgres@localhost:5432/cattle_test
 npm test
 ```
 
+No PostgreSQL installed? Run a throwaway one in Docker instead of the `createdb` step above:
+
+```
+docker run -d --name cattle-test-pg -e POSTGRES_HOST_AUTH_METHOD=trust \
+  -p 127.0.0.1:5432:5432 postgres:16-alpine
+docker exec cattle-test-pg createdb -U postgres cattle_test
+export TEST_DATABASE_URL=postgres://postgres@localhost:5432/cattle_test
+```
+
+`POSTGRES_HOST_AUTH_METHOD=trust` is what makes the password-less URL work, and it is safe here
+only because the port is published on `127.0.0.1`. Nothing is persisted, so
+`docker rm -f cattle-test-pg` removes the database completely.
+
 | Command | What it runs | Needs |
 |---|---|---|
 | `npm test` | Unit and API tests: every `test/**/*.test.js` or `.test.mjs` file | PostgreSQL |

@@ -2,7 +2,7 @@
 
 **Date:** 2025-12-17
 **Branch:** main
-**Commit:** 58f852a
+**Commit:** 58f852a (analysis base; §8 and §9 are addenda added 2026-12-29)
 
 ---
 
@@ -212,7 +212,8 @@ After implementing changes:
 - [ ] CSP headers present on `/styles.css`, `/landing.html`, `/site/index.html` (curl -I)
 - [ ] `X-Frame-Options: DENY` on all responses
 - [ ] Session cookie has `Secure`, `HttpOnly`, `SameSite=Strict` (or Lax)
-- [ ] Rate limiting triggers on `/api/cattle` after 100 req/min
+- [ ] Rate limiting on authenticated API routes — **not implemented**; tracked as P1 above.
+      Skip until it lands.
 - [ ] SRI validation passes in browser DevTools (Network tab → check integrity)
 - [ ] Offline functionality still works (service worker caches self-hosted assets)
 - [ ] All e2e tests pass (`npm run test:e2e`)
@@ -221,7 +222,31 @@ After implementing changes:
 
 ## 8. Input Validation (addendum, 2026-12-29)
 
-Oversized auth payloads are rejected before argon2 runs: the shared rules in `lib/validation.js` cap email at 254 characters and password at 128 characters on `/api/auth/login`, `/setup`, `/register` and `/password`, returning a 400 ahead of any hashing or database work (branch `security/login-hardening`).
+Oversized auth payloads are rejected before argon2 runs: the shared rules in `lib/validation.js` cap email at 254 characters and password at 128 characters on `/api/auth/login`, `/setup`, `/register` and `/password`, returning a 400 ahead of any hashing or database work. The branch it landed on is merged; this addendum and §9 are on `main`.
+
+---
+
+## 9. Rate limiting on the credential routes (addendum, 2026-12-29)
+
+`/api/auth/login`, `/setup` and `/register` carry two limiters, and a request must pass both:
+20 requests per 15 minutes per client IP, and 10 *failed* requests per 15 minutes per submitted
+email. The account bucket is keyed on the email after trimming and lowercasing, so case and
+whitespace variants cannot mint fresh ones, and successful requests are excluded
+(`skipSuccessfulRequests`), so a legitimate user who signs in repeatedly is never locked out.
+The second limiter closes the distributed credential-stuffing case that an IP-only limit misses.
+
+Accepted trade-off: because the key is attacker-supplied, an attacker can spend another account's
+failed-attempt budget and briefly deny that user's logins. At 10 per 15 minutes this is the
+lesser evil against unthrottled stuffing; per-account exponential backoff in the database is the
+fix if it ever matters.
+
+Proxy trust is configurable through `TRUST_PROXY` (default `1`, matching the tunnel topology).
+Setting it to `0` makes the app ignore `X-Forwarded-For` entirely, so a forged header cannot
+reset a limiter bucket — see `docs/deployment.md`.
+
+Both limiters are in memory: they reset on container restart and are not shared between
+instances. That is adequate for the current single-container deployment; a shared store is the
+next step if the app is ever scaled out.
 
 ---
 
@@ -234,4 +259,4 @@ Oversized auth payloads are rejected before argon2 runs: the shared rules in `li
 
 ---
 
-*Report generated from codebase analysis at commit 58f852a*
+*Report generated from codebase analysis at commit 58f852a; amended by the addenda of 2026-12-29 (§8, §9).*
