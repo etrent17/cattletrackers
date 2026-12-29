@@ -20,7 +20,7 @@ jobs:
   test:
     name: Unit, API and browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     services:
       postgres:
@@ -40,6 +40,11 @@ jobs:
     env:
       # The tests empty this database; see test/helpers/api.js
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/cattle_test
+      # Documentation-of-intent only. app.js already defaults to 1, and both trust-proxy
+      # tests override this in-process (default test deletes it, zero test sets '0'), so
+      # nothing in the suite reads this value. Real coverage lives in those two files and
+      # in docker-smoke.
+      TRUST_PROXY: "1"
 
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +60,27 @@ jobs:
           # Chromium is installed explicitly below
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
 
+      - name: Dependency audit
+        run: |
+          set +e
+          npm audit --audit-level=high > "$RUNNER_TEMP/audit.txt" 2>&1
+          status=$?
+          set -e
+          { echo '### Dependency audit'; echo '```'; cat "$RUNNER_TEMP/audit.txt"; echo '```'; } \
+            >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -eq 0 ]; then
+            echo "No high or critical advisories."
+            exit 0
+          fi
+          if [ "$status" -eq 1 ]; then
+            echo "::error::High or critical advisories found — see the job summary."
+            exit 1
+          fi
+          # Anything else is a broken check (registry unreachable, bad lockfile, ...),
+          # not a clean result. Never let that read as green.
+          echo "::error::npm audit could not complete (exit $status) — this is a broken check, not a clean result."
+          exit 1
+
       - name: Landing service tests
         # The landing service (landing/) has its own package and test suite
         # (node:test + supertest, no database). The root npm test glob does
@@ -62,6 +88,7 @@ jobs:
         run: |
           cd landing
           npm ci
+          npm audit --audit-level=high
           npm test
 
       - name: Unit and API tests

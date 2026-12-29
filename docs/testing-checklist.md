@@ -58,3 +58,16 @@ See "Running the tests" in the [README](../README.md). The automated tests do no
 - [ ] The app opens offline (HTTPS or localhost) and shows the saved herd; the top bar says Offline
 - [ ] A cow added or edited offline syncs after reconnecting; a conflicting edit appears under Review with the server's version on screen
 - [ ] Signing out removes the saved herd
+
+## Decisions and known gaps
+
+- **Route ordering: `validate` before credential handlers (no structural guard).**
+  `routes/auth.js` calls `validate` before any handler that hashes or verifies a password. This
+  ordering is asserted only by the behavior of `test/api/auth-input-limits.test.js`; there is no
+  structural guard. A grep cannot express "`validate` precedes the handler", and a router-stack
+  introspection test was judged not worth the maintenance. Revisit if a route is ever added to
+  the credential surface.
+- **Environment variables are guarded by a test, not a checklist.**
+  `test/unit/env-docs.test.mjs` fails when a first-party `process.env` read is missing from
+  `.env.example` (test-only switches are exempt via its `TEST_ONLY` set). Do not restate this
+  rule as a PR-checklist item; point at the test instead.

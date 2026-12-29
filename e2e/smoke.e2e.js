@@ -92,6 +92,21 @@ describe('browser smoke test', () => {
     assert.match(page.url(), /login\.html$/);
   });
 
+  test('a 250-character password attempt is rejected without navigating', async () => {
+    await page.fill('#email', ADMIN.email);
+    // The input carries maxlength="128", so fill()/typing truncates at 128 and the server
+    // would see a valid-length (wrong) password — indistinguishable from the previous test.
+    // Setting .value directly bypasses maxlength, which is the point: prove the SERVER also
+    // rejects oversized input when the client cap is skipped. (The form is novalidate, so
+    // constraint validation is not in play either way.)
+    await page.evaluate(() => {
+      document.querySelector('#password').value = 'x'.repeat(250);
+    });
+    await page.click('#submit-btn');
+    await page.locator('#error', { hasText: 'Enter your password' }).waitFor();
+    assert.match(page.url(), /login\.html$/);
+  });
+
   test('sign in opens an empty dashboard', async () => {
     await page.fill('#email', ADMIN.email);
     await page.fill('#password', ADMIN.password);
