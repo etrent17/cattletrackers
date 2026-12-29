@@ -77,6 +77,13 @@ and inspect the app log for the logged client address. Repeat with forged
 forwarding headers. The app must not accept a forged value. Record the observed
 behavior and decide whether the rate limiter's current keying is acceptable.
 
+Also verify the rate-limiter bucket: a request with a forged
+`X-Forwarded-For` sent **through** the tunnel must not change the app's
+rate-limiter bucket (the tunnel overwrites `X-Forwarded-For`). Note that a
+request sent **directly to the published app port** would change the bucket
+under `TRUST_PROXY=1`, which is why the port must never be exposed beyond
+loopback; if it ever becomes reachable, set `TRUST_PROXY=0`.
+
 ## 4. Evidence and rollback
 
 Record the Compose service status, HTTP results, and client-IP test outcome.

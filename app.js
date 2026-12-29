@@ -9,7 +9,21 @@ const pgSession = require('connect-pg-simple')(session);
 const { pool } = require('./db');
 
 const app = express();
-app.set('trust proxy', 1);
+
+// Number of trusted proxy hops in front of the app (host-managed tunnel = 1).
+// 0 (or "false") means never trust X-Forwarded-For: required if the app port is
+// ever reachable directly, because a spoofed header would otherwise reset the
+// rate limiter. See docs/deployment.md, "Client-IP trust contract".
+const trustProxyRaw = process.env.TRUST_PROXY ?? '1';
+const trustProxy = trustProxyRaw === 'false' ? false : Number(trustProxyRaw);
+if (typeof trustProxy === 'number' && (!Number.isInteger(trustProxy) || trustProxy < 0)) {
+  console.error(`TRUST_PROXY must be a non-negative integer or "false", got: ${trustProxyRaw}`);
+  process.exit(1);
+}
+app.set('trust proxy', trustProxy);
+if (process.env.NODE_ENV === 'production') {
+  console.log(`trust proxy: ${trustProxy === false ? 'false (X-Forwarded-For ignored)' : trustProxy}`);
+}
 
 app.use(
   helmet({

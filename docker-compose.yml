@@ -32,6 +32,9 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       HSTS: ${HSTS:-false}
       HSTS_MAX_AGE: ${HSTS_MAX_AGE:-31536000}
+      # Number of trusted proxy hops in front of the app (host tunnel = 1).
+      # Set to 0 ONLY if the app port is ever reachable directly.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
       # Contact-form origin allowlist (routes/contact.js). The landing service
       # forwards POST /api/contact preserving the browser Origin, so the app
       # must know the landing hostname(s) to accept them.
