@@ -30,6 +30,30 @@ All bodies are JSON. Errors have the form `{ "error": "message" }`. Validation f
 
 A wrong current password answers 400, not 401, because the browser treats 401 as "signed out".
 
+## Farms (`/api/farms`, sign-in required)
+
+A user is an account; a farm is created or joined afterwards. Roles here are per farm (`farm_members.role`), not the global `users.role`. Every route requires a session. Demo accounts are refused on all of them (403 `Demo accounts can't create or join farms`), and a session whose user no longer exists is ended (401 `Session expired`).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/` | Your farms with your role in each (`id`, `name`, `role`, oldest membership first), plus the active `farmId` (`null` when the session is not on one of them) |
+| POST | `/` | Creates a farm and makes you its admin; 201 with the farm and the new `farmId`. `name` is required, 1 to 80 characters after trimming |
+| POST | `/join` | Joins a farm with an invite code; 200 with the farm and the new `farmId`. `code` is required, 8 to 128 characters after trimming |
+| POST | `/current` | Switches the active farm; `farmId` is required (a positive integer). 404 `Farm not found` if you are not a member |
+| POST | `/:id/invites` | Farm admins create a single-use invite code; 201 with `code`, `role` and `expiresAt`. Optional `role` (`admin` or `user`, default `user`). 404 `Farm not found` if you are not a member, so the route does not reveal which farm ids exist; 403 `Farm admin only` if you are a member without the admin role |
+
+Creating, joining and switching set the session's active farm.
+
+**Invite codes** are single-use and expire 7 days after they are created. A code that is bad, used or expired all get the same 400 `That invite code is not valid or has expired`, so the response does not say which. The code is checked and consumed in one transaction with the invite row locked, so two people cannot use the same code at once. Joining a farm you are already a member of is 409 `You are already a member of that farm`.
+
+**Rate limits** on these routes are per signed-in user (not per IP) and answer 429:
+
+| Route | Limit | 429 message |
+|---|---|---|
+| `POST /` | 10 farms per hour | `Too many farms created. Please try again later.` |
+| `POST /join` | 10 attempts per 15 minutes | `Too many attempts. Please try again later.` |
+| `POST /:id/invites` | 30 invites per hour | `Too many invites created. Please try again later.` |
+
 ## Cattle (`/api/cattle`, sign-in required)
 
 | Method | Path | Notes |
@@ -316,3 +340,7 @@ Definitions:
 - **`underTreatment`**, **`quarantine`**: the animals with that status, by cow number, each with the `medications` text of its record and its newest treatment (`lastTreatmentDate` is `null` when it has none).
 - **`withdrawal`**: animals whose `withdrawalUntil` is `today` or later (the last day counts), the one ending first at the top. `daysLeft` is 0 on the last day. `product` and `dateGiven` are those of the newest treatment that set the date.
 - **`followUps`**: open follow-ups, by the same rule as `GET /api/treatments/due` (one shared SQL condition). `overdue` holds every one with `nextDueDate` before `today`; `upcoming` those due from `today` to `upcomingDays` (30) days ahead. `daysUntil` is negative when overdue. Sorted by `nextDueDate`.
+
+## Contact (`/api/contact`)
+
+The contact-form endpoint needs no session. It is not part of the app's own surface: the landing service forwards `POST /api/contact` to the app byte-for-byte, and the app owns validation, the honeypot check, the rate limit (10 per hour per client IP; 429 with `code: "RATE_LIMITED"`) and SMTP delivery. Requests from an `Origin` that is neither same-origin nor the landing domain are refused with 403 `code: "INVALID_ORIGIN"`. The full contract — including what the app sees as the client IP behind the tunnel — is `docs/deployment.md`, "Contact bridge contract".
