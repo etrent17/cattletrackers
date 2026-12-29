@@ -5,7 +5,7 @@ const { pool } = require('../db');
 const { hashPassword, verifyPassword, dummyHash } = require('../lib/password');
 const { createDemoUser } = require('../lib/demo');
 const { requireAuth, validate } = require('../middleware/auth');
-const { emailRule, loginPasswordRule, newPasswordRule } = require('../lib/validation');
+const { emailRule, loginPasswordRule, newPasswordRule, MAX_PASSWORD_LEN } = require('../lib/validation');
 
 const router = express.Router();
 
@@ -254,7 +254,7 @@ const NEW_PASSWORD_MSG = 'New password must be 10 to 128 characters';
 router.post('/password',
   requireAuth,
   passwordLimiter,
-  body('currentPassword').isString().withMessage(CURRENT_PASSWORD_MSG).bail().notEmpty().withMessage(CURRENT_PASSWORD_MSG),
+  body('currentPassword').isString().withMessage(CURRENT_PASSWORD_MSG).bail().isLength({ min: 1, max: MAX_PASSWORD_LEN }).withMessage(CURRENT_PASSWORD_MSG),
   newPasswordRule('newPassword', NEW_PASSWORD_MSG),
   validate,
   async (req, res) => {
