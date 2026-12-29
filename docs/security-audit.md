@@ -2,7 +2,7 @@
 
 **Date:** 2025-12-17
 **Branch:** main
-**Commit:** 58f852a
+**Commit:** 58f852a (analysis base; §8 and §9 are addenda added 2026-12-29)
 
 ---
 
@@ -222,7 +222,7 @@ After implementing changes:
 
 ## 8. Input Validation (addendum, 2026-12-29)
 
-Oversized auth payloads are rejected before argon2 runs: the shared rules in `lib/validation.js` cap email at 254 characters and password at 128 characters on `/api/auth/login`, `/setup`, `/register` and `/password`, returning a 400 ahead of any hashing or database work (branch `security/login-hardening`).
+Oversized auth payloads are rejected before argon2 runs: the shared rules in `lib/validation.js` cap email at 254 characters and password at 128 characters on `/api/auth/login`, `/setup`, `/register` and `/password`, returning a 400 ahead of any hashing or database work. The branch it landed on is merged; this addendum and §9 are on `main`.
 
 ---
 
@@ -259,4 +259,4 @@ next step if the app is ever scaled out.
 
 ---
 
-*Report generated from codebase analysis at commit 58f852a*
+*Report generated from codebase analysis at commit 58f852a; amended by the addenda of 2026-12-29 (§8, §9).*
