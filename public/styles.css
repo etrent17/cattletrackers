@@ -486,7 +486,7 @@ aside .nav-link.active {
 .rep-seg:last-child { border-radius: 0 4px 4px 0; }
 .rep-legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 .rep-swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .35rem; }
-/* Treatment types, in a fixed order (a palette checked for colour-blind separation). */
+/* Treatment types, in a fixed order (a palette checked for color-blind separation). */
 .rep-type-treatment { background: #2a78d6; }
 .rep-type-vaccination { background: #eb6834; }
 .rep-type-vet_visit { background: #1baf7a; }
@@ -505,7 +505,7 @@ aside .nav-link.active {
   tr, .rep-section h5, .rep-chart { break-inside: avoid; }
   .rep-section h5 { break-after: avoid; }
   .bg-white.rounded.border { border-color: #999 !important; }
-  /* Bars and badges are data here, so keep their colours on paper. */
+  /* Bars and badges are data here, so keep their colors on paper. */
   .rep-chart-bar, .rep-fill, .rep-track, .rep-seg, .rep-swatch, .badge, .progress-bar {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;

@@ -61,7 +61,7 @@ const normalised = (field, value) => {
 };
 
 // Whether the server row already holds everything an edit asked for. A sent edit whose answer
-// was lost comes back as "changed since" on the retry; this recognises it as done.
+// was lost comes back as "changed since" on the retry; this recognizes it as done.
 export function sameAsRequested(data, current) {
   if (!data || !current) return false;
   if (!EDIT_FIELDS.every((f) => normalised(f, data[f]) === normalised(f, current[f]))) return false;
@@ -215,7 +215,7 @@ export class SyncEngine {
     return (await this.state()).outbox.length > 0;
   }
 
-  // Adds a change to the outbox. Resolves to the op, or to null when the change cancelled out:
+  // Adds a change to the outbox. Resolves to the op, or to null when the change canceled out:
   // deleting an animal that was added here and never sent removes it from the queue instead.
   // `attempted` says the change was already sent once without an answer, so the server may have it.
   async enqueue({ type, cattleId, data = null, weightDate = null, attempted = false }) {

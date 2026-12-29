@@ -10,7 +10,7 @@ export const DEFAULT_CATEGORIES = [
   "Vet and medicine",
   "Breeding",
   "Equipment",
-  "Labour",
+  "Labor",
   "Private sale",
   "Sale to meat packer",
   "Sale of cull cows",
